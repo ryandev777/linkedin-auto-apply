@@ -205,8 +205,17 @@ async function abrirCard(page, idx) {
   await pausaCurta(900, 1800);
 
   const jobId = (page.url().match(/currentJobId=(\d+)/) || [])[1] || null;
+  const detalhe = await lerDetalhe(page);
+  return { jobId, ...detalhe };
+}
 
-  const detalhe = await page.evaluate(() => {
+/**
+ * Lê cargo, empresa, local, descrição e presença do botão de candidatura da
+ * vaga que está aberta — serve tanto para o painel de detalhe da busca quanto
+ * para uma página /jobs/view/ aberta direto.
+ */
+async function lerDetalhe(page) {
+  return await page.evaluate(() => {
     const corpo = document.body.innerText || '';
     const m = corpo.match(/Sobre a vaga([\s\S]*?)(?:Sobre a empresa|Vagas semelhantes|$)/);
     const texto = m ? m[1].trim() : corpo.slice(0, 8000);
@@ -254,8 +263,77 @@ async function abrirCard(page, idx) {
 
     return { texto: texto.slice(0, 12000), temEasyApply: botao, titulo, empresa, local };
   });
+}
 
-  return { jobId, ...detalhe };
+/**
+ * Adiciona vagas à fila a partir de URLs — por exemplo as dos e-mails de
+ * alerta do LinkedIn. Passam pelos mesmos filtros e pelo mesmo score das
+ * vagas descobertas pela busca.
+ */
+export async function adicionarPorUrl(page, urls) {
+  log.titulo(`Adicionando ${urls.length} vaga(s) por URL`);
+  const paraFila = [];
+
+  for (const bruta of urls) {
+    const jobId = (String(bruta).match(/\/jobs\/view\/(\d+)/) ||
+      String(bruta).match(/currentJobId=(\d+)/) ||
+      String(bruta).match(/^(\d{6,})$/) || [])[1];
+
+    if (!jobId) {
+      log.aviso(`   ✗ não achei o id da vaga em: ${String(bruta).slice(0, 70)}`);
+      continue;
+    }
+
+    const url = 'https://www.linkedin.com/jobs/view/' + jobId + '/';
+    try {
+      await page.goto(url, { waitUntil: 'domcontentloaded' });
+      await esperarHidratacao(page);
+      await verificarBloqueio(page);
+
+      const d = await lerDetalhe(page);
+      const item = { jobId, titulo: d.titulo, empresa: d.empresa, local: d.local, url, busca: 'url manual' };
+
+      const bloq = bloqueadoPorTitulo(d.titulo);
+      if (bloq) {
+        log.dim(`   ✗ ${d.titulo} — título bloqueado (${bloq})`);
+        paraFila.push({ ...item, score: 0, status: STATUS.PULADA, detalhe: 'título bloqueado (' + bloq + ')' });
+        continue;
+      }
+      if (!d.temEasyApply) {
+        log.aviso(`   ✗ ${d.titulo} — sem candidatura simplificada (use o modo manual)`);
+        paraFila.push({ ...item, score: 0, status: STATUS.SEM_EASY_APLY, detalhe: 'sem Easy Apply' });
+        continue;
+      }
+
+      const r = pontuar(perfil, { titulo: d.titulo, empresa: d.empresa, local: d.local, texto: d.texto });
+      const completo = {
+        ...item,
+        score: r.score,
+        prioridade: r.prioridade,
+        batem: r.batem.map((x) => x.skill),
+        faltam: r.faltam,
+        notas: r.notas,
+      };
+
+      if (r.score < env.scoreMinimo) {
+        log.aviso(`   ✗ ${d.titulo} @ ${d.empresa} — score ${r.score} < ${env.scoreMinimo}`);
+        log.dim(`      ${r.notas.join(' | ')}`);
+        paraFila.push({ ...completo, status: STATUS.PULADA, detalhe: `score ${r.score} abaixo do mínimo` });
+      } else {
+        log.ok(`   ✓ ${d.titulo} @ ${d.empresa} — score ${r.score}`);
+        paraFila.push({ ...completo, status: STATUS.PENDENTE });
+      }
+
+      await dormir(1500 + Math.random() * 2500);
+    } catch (e) {
+      if (e.name === 'PrecisaDeVoce') throw e;
+      log.erro(`   ! erro em ${url}: ${e.message.split('\n')[0]}`);
+    }
+  }
+
+  const n = enfileirar(paraFila);
+  log.ok(`${n} adicionada(s) à fila (${paraFila.filter((p) => p.status === STATUS.PENDENTE).length} pendente(s))`);
+  return n;
 }
 
 export async function descobrir(page) {

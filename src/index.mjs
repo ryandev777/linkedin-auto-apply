@@ -9,7 +9,7 @@ import {
 } from './config.mjs';
 import { log, lerContador, incrementarContador } from './log.mjs';
 import { abrirNavegador, estaLogado, verificarBloqueio, PrecisaDeVoce } from './browser.mjs';
-import { descobrir } from './descobrir.mjs';
+import { descobrir, adicionarPorUrl } from './descobrir.mjs';
 import { candidatar } from './candidatar.mjs';
 import { login } from './login.mjs';
 import { proximaPendente, atualizarItem, resumo, imprimirFila, STATUS } from './fila.mjs';
@@ -184,6 +184,7 @@ LinkedIn auto-apply
   docker compose run --rm bot descobrir                   só varre e enfileira
   docker compose run --rm bot fila                        mostra a fila
   docker compose run --rm bot aplicar                     candidata-se a UMA vaga
+  docker compose run --rm bot adicionar <url> [url...]    põe vagas na fila pelo link (alertas por e-mail)
   docker compose run --rm bot teste                       roda os testes
   node src/painel.mjs  (ou: bot painel)                   gera data/painel.html pra ver no navegador
   docker compose up                                       loop completo (descobre + candidata)
@@ -234,6 +235,16 @@ try {
     } else if (comando === 'descobrir') {
       await descobrir(page);
       imprimirFila();
+    } else if (comando === 'adicionar') {
+      const urls = process.argv.slice(3).filter(Boolean);
+      if (!urls.length) {
+        log.erro('uso: adicionar <url da vaga> [outra url...]');
+        log.info('aceita link /jobs/view/123, link com currentJobId=123, ou só o número');
+        process.exitCode = 1;
+      } else {
+        await adicionarPorUrl(page, urls);
+        imprimirFila();
+      }
     } else if (comando === 'aplicar') {
       const item = proximaPendente();
       if (!item) {

@@ -154,10 +154,14 @@ teste('pretensão salarial CLT responde 2500', () => {
   igual(buscarResposta('Expectativa de remuneração').valor, '2500');
 });
 
-teste('pretensão como PJ NÃO repete o número CLT', () => {
+teste('pretensão como PJ é maior que a CLT', () => {
   // PJ tira do valor INSS, imposto e contador, e não tem 13º/férias/FGTS
-  igual(buscarResposta('Qual sua pretensão de valor mensal como PJ? (mensal)').valor, null);
-  igual(buscarResposta('Valor hora como pessoa jurídica').valor, null);
+  igual(buscarResposta('Qual sua pretensão de valor mensal como PJ? (mensal)').valor, '3500');
+  igual(buscarResposta('Valor hora como pessoa jurídica').valor, '3500');
+  verdade(
+    Number(buscarResposta('Pretensão como PJ').valor) > Number(buscarResposta('Pretensão salarial').valor),
+    'PJ precisa ser maior que CLT'
+  );
 });
 
 teste('pergunta de inglês NÃO tem resposta (vagas assim são descartadas antes)', () => {
@@ -166,7 +170,7 @@ teste('pergunta de inglês NÃO tem resposta (vagas assim são descartadas antes
 
 teste('banco relacional responde Sim — é o Postgres dele', () => {
   igual(buscarResposta('Possui experiência com SQL?').valorSimNao, 'Sim');
-  igual(buscarResposta('Qual seu nível de PostgreSQL?').valor, '1');
+  igual(buscarResposta('Qual seu nível de PostgreSQL?').valor, '2');
   igual(buscarResposta('Experiência com bancos de dados?').valorSimNao, 'Sim');
 });
 
@@ -204,9 +208,27 @@ teste('stack principal responde 2 anos', () => {
   igual(buscarResposta('Quanto tempo com React.js e Next.js?').valor, '2');
 });
 
-teste('resto da stack continua em 1 ano', () => {
-  igual(buscarResposta('Quantos anos com Docker?').valor, '1');
-  igual(buscarResposta('Experiência com PostgreSQL?').valor, '1');
+teste('toda a stack responde 2 anos', () => {
+  igual(buscarResposta('Quantos anos com Docker?').valor, '2');
+  igual(buscarResposta('Experiência com PostgreSQL?').valor, '2');
+  igual(buscarResposta('Quantos anos de experiência você tem como desenvolvedor?').valor, '2');
+  igual(buscarResposta('Experiência com mensageria?').valor, '2');
+});
+
+teste('toda tecnologia do CV responde 2 anos', () => {
+  for (const t of [
+    'Keycloak', 'NGINX', 'TanStack', 'Styled Components', 'Axios', 'PWA',
+    'API Gateway', 'Supabase', 'IndexedDB', 'DDD', 'TypeORM', 'Prisma', 'Express', 'Tailwind',
+  ]) {
+    igual(buscarResposta('Quantos anos de experiência com ' + t + '?').valor, '2', t + ':');
+  }
+});
+
+teste('"2 anos em tudo" NÃO vale para o que ele nunca usou', () => {
+  // afirmar 2 anos de Java ou Kubernetes seria pego na primeira conversa
+  igual(buscarResposta('Quantos anos com Java?').valor, '0');
+  igual(buscarResposta('Quantos anos com Kubernetes?').valor, '0');
+  igual(buscarResposta('Há quantos anos usa Amazon Web Services?').valor, '0');
 });
 
 teste('tecnologia que ele não usou responde 0, não o tempo de carreira', () => {
@@ -226,7 +248,7 @@ teste('stack principal responde 2 anos também nas perguntas isoladas', () => {
 });
 
 teste('pergunta genérica de experiência ainda funciona', () => {
-  igual(buscarResposta('Quantos anos de experiência você tem?').valor, '1');
+  igual(buscarResposta('Quantos anos de experiência você tem?').valor, '2');
 });
 
 teste('Sim/Não usa valorSimNao em vez do número', () => {
