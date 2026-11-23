@@ -120,6 +120,34 @@ export async function primeiroQueExistir(scope, seletores, timeout = 8000) {
   return null;
 }
 
+/**
+ * A UI nova do LinkedIn hidrata devagar: a página responde em ~1s mas os
+ * elementos interativos (incluindo o botão de candidatura) só aparecem lá
+ * pelos 6-8s. Esperar tempo fixo é o que fazia o bot achar que nenhuma vaga
+ * tinha Candidatura Simplificada. Aqui a gente espera o sinal, não o relógio.
+ */
+export async function esperarHidratacao(page, timeout = 30_000) {
+  const fim = Date.now() + timeout;
+  while (Date.now() < fim) {
+    const pronto = await page
+      .evaluate(() => {
+        // A página da vaga e o feed expõem data-view-name; a BUSCA não expõe
+        // nenhum. Então o sinal é "qualquer um dos dois": gancho semântico OU
+        // o texto que todo card de vaga carrega.
+        if (document.querySelectorAll('[data-view-name]').length > 0) return true;
+        const t = document.body?.innerText || '';
+        return /Candidatura simplificada|Easy Apply|Sobre a vaga|resultados/i.test(t);
+      })
+      .catch(() => false);
+    if (pronto) {
+      await pausaCurta(1500, 2600); // deixa o resto da lista pintar
+      return true;
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  return false;
+}
+
 /** Scroll gradual — carrega lazy-load e parece menos robótico que um jump. */
 export async function rolarDevagar(page, passos = 6) {
   for (let i = 0; i < passos; i++) {

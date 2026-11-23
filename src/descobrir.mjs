@@ -1,12 +1,12 @@
 import { perfil, busca, env, pausaCurta, dormir } from './config.mjs';
 import { log, screenshot } from './log.mjs';
-import { verificarBloqueio, rolarDevagar, primeiroQueExistir } from './browser.mjs';
+import { verificarBloqueio, esperarHidratacao } from './browser.mjs';
 import { pontuar, norm } from './avaliar.mjs';
 import { enfileirar, STATUS } from './fila.mjs';
 
 // Códigos dos filtros do LinkedIn (vão na querystring da busca)
 const F_NIVEL = {
-  estagio_entrada: '1,2', // interno + assistente/entry
+  estagio_entrada: '1,2',
   junior_associado: '2,3',
   pleno_senior: '4',
 };
@@ -29,20 +29,11 @@ function montarURL(b, pagina = 0) {
   }
   if (F_PERIODO[b.publicadaNasUltimas]) p.set('f_TPR', F_PERIODO[b.publicadaNasUltimas]);
 
-  p.set('sortBy', 'DD'); // mais recentes primeiro
+  p.set('sortBy', 'DD');
   if (pagina > 0) p.set('start', String(pagina * 25));
 
   return 'https://www.linkedin.com/jobs/search/?' + p.toString();
 }
-
-// Os seletores do LinkedIn mudam com frequência; por isso cada um é uma lista de tentativas.
-const SEL_CARDS = [
-  'li[data-occludable-job-id]',
-  'div.job-card-container',
-  'li.scaffold-layout__list-item',
-  'div[data-job-id]',
-];
-const SEL_LISTA = ['div.scaffold-layout__list', 'ul.jobs-search__results-list', 'div.jobs-search-results-list'];
 
 function bloqueadoPorTitulo(titulo) {
   const t = norm(titulo);
@@ -61,119 +52,238 @@ function bloqueadoPorEmpresa(empresa) {
   return (busca.bloquearEmpresa || []).find((x) => e.includes(norm(x))) || null;
 }
 
-async function coletarCards(page) {
-  const lista = await primeiroQueExistir(page, SEL_LISTA, 10_000);
-  if (!lista) {
-    await screenshot(page, 'sem-lista-de-vagas');
-    log.aviso('não achei a lista de resultados — os seletores do LinkedIn podem ter mudado');
-    return [];
-  }
+/**
+ * Rola o container da lista até parar de carregar vagas novas.
+ * A lista é virtualizada: sem isso, só os primeiros cards existem no DOM.
+ */
+async function rolarLista(page) {
+  return await page.evaluate(async () => {
+    const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+    const marcaCard = /Candidatura simplificada|Easy Apply/;
 
-  await rolarDevagar(page, 8); // dispara o lazy-load dos cards
+    const contar = () =>
+      [...document.querySelectorAll('div,span,p')].filter((e) => marcaCard.test(e.textContent || '')).length;
 
-  return await page.evaluate((seletores) => {
-    const vistos = new Set();
-    const out = [];
-    for (const sel of seletores) {
-      for (const el of document.querySelectorAll(sel)) {
-        const link = el.querySelector('a[href*="/jobs/view/"]');
-        const href = link?.getAttribute('href') || '';
-        const m = href.match(/\/jobs\/view\/(\d+)/) || [];
-        const jobId = el.getAttribute('data-occludable-job-id') || el.getAttribute('data-job-id') || m[1];
-        if (!jobId || vistos.has(jobId)) continue;
-        vistos.add(jobId);
-
-        const txt = (q) => el.querySelector(q)?.innerText?.trim() || '';
-        out.push({
-          jobId: String(jobId),
-          titulo:
-            txt('.job-card-list__title--link') ||
-            txt('.job-card-list__title') ||
-            txt('a.job-card-container__link') ||
-            link?.innerText?.trim() ||
-            '',
-          empresa: txt('.artdeco-entity-lockup__subtitle') || txt('.job-card-container__primary-description') || '',
-          local: txt('.job-card-container__metadata-wrapper') || txt('.artdeco-entity-lockup__caption') || '',
-          url: 'https://www.linkedin.com/jobs/view/' + jobId + '/',
-        });
-      }
-      if (out.length) break;
+    // acha o elemento rolável que contém a lista
+    const base = [...document.querySelectorAll('div,span,p')].find((e) => marcaCard.test(e.textContent || ''));
+    let box = base?.parentElement;
+    while (box && box !== document.body) {
+      const s = getComputedStyle(box);
+      if ((s.overflowY === 'auto' || s.overflowY === 'scroll') && box.scrollHeight > box.clientHeight + 50) break;
+      box = box.parentElement;
     }
-    return out;
-  }, SEL_CARDS);
+    const alvo = box && box !== document.body ? box : document.scrollingElement;
+
+    let anterior = -1;
+    let estaveis = 0;
+    for (let i = 0; i < 30 && estaveis < 3; i++) {
+      alvo.scrollTop += 700;
+      await dormir(600);
+      const n = contar();
+      if (n === anterior) estaveis++;
+      else estaveis = 0;
+      anterior = n;
+    }
+    alvo.scrollTop = 0;
+    await dormir(600);
+    return true;
+  });
 }
 
-/** Abre a vaga e lê a descrição completa — é o que alimenta o score. */
-export async function lerDescricao(page, jobId) {
-  await page.goto('https://www.linkedin.com/jobs/view/' + jobId + '/', {
-    waitUntil: 'domcontentloaded',
-  });
-  await pausaCurta(1200, 2600);
-  await verificarBloqueio(page);
+/**
+ * Marca cada card da lista com data-bot-card e devolve título/empresa/local.
+ *
+ * Por que por texto e não por seletor: o LinkedIn passou a usar classes CSS
+ * com nome gerado (cfsj5c, cfskdg…) que mudam a cada deploy, e os cards são
+ * <div> sem href, sem role e sem data-id. O ID da vaga NÃO está no DOM da
+ * lista — só no estado interno do React. A única âncora estável é o texto
+ * "Candidatura simplificada", e o id vem depois, da URL, ao clicar.
+ */
+async function marcarCards(page) {
+  return await page.evaluate(() => {
+    const marca = /Candidatura simplificada|Easy Apply/;
 
-  // "ver mais" expande a descrição truncada
-  const verMais = await primeiroQueExistir(
-    page,
-    [
-      'button.jobs-description__footer-button',
-      'button[aria-label*="ver mais"]',
-      'button[aria-label*="Click to see more"]',
-      'button.show-more-less-html__button',
-    ],
-    3000
-  );
-  if (verMais) {
-    try {
-      await verMais.click({ timeout: 3000 });
-      await pausaCurta(400, 900);
-    } catch {}
+    const contem = [...document.querySelectorAll('div,span,p')].filter((e) => marca.test(e.textContent || ''));
+    // só os mais internos: os ancestrais também "contêm" o texto
+    const internos = contem.filter((e) => !contem.some((o) => o !== e && e.contains(o)));
+
+    const cards = [];
+    const jaMarcados = new Set();
+    let n = 0;
+
+    for (const interno of internos) {
+      // sobe até o bloco do card: 3+ linhas, largura de coluna lateral
+      let el = interno;
+      let card = null;
+      for (let i = 0; i < 9 && el; i++) {
+        const linhas = (el.innerText || '').split('\n').map((s) => s.trim()).filter(Boolean);
+        const r = el.getBoundingClientRect();
+        if (linhas.length >= 3 && r.width > 200 && r.width < 700 && r.height > 60) {
+          card = el;
+          break;
+        }
+        el = el.parentElement;
+      }
+      if (!card || jaMarcados.has(card)) continue;
+      jaMarcados.add(card);
+
+      let linhas = (card.innerText || '')
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .filter((s) => !/^(salvar|save|dispensar|dismiss|×|visto|promovido|promoted)$/i.test(s));
+
+      // o card selecionado repete o título numa linha de acessibilidade
+      // ("Selecionada, X (vaga verificada)"): tira a duplicata
+      if (linhas.length > 1) {
+        const a = norm0(linhas[0]);
+        const b = norm0(linhas[1]);
+        if (a.includes(b) || b.includes(a)) linhas = linhas.slice(1);
+      }
+      // "Empresa • Local" às vezes vem numa linha só
+      if (linhas[1] && linhas[1].includes('•')) {
+        const [emp, ...resto] = linhas[1].split('•').map((s) => s.trim());
+        linhas = [linhas[0], emp, resto.join(' • '), ...linhas.slice(2)];
+      }
+
+      const idx = String(n++);
+      card.setAttribute('data-bot-card', idx);
+      cards.push({
+        idx,
+        titulo: (linhas[0] || '').replace(/\s*\(vaga verificada\)\s*$/i, '').trim(),
+        empresa: linhas[1] || '',
+        local: linhas[2] || '',
+      });
+    }
+
+    function norm0(s) {
+      return String(s)
+        .normalize('NFD')
+        .replace(/[̀-ͯ]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9 ]/g, '')
+        .trim();
+    }
+
+    return cards;
+  });
+}
+
+/** Clica no card e lê o id (pela URL) e a descrição (pelo painel de detalhe). */
+async function abrirCard(page, idx) {
+  const alvo = page.locator(`[data-bot-card="${idx}"]`).first();
+  // a lista re-renderiza sozinha: se o nó saiu de vista, não é motivo pra
+  // abortar — tenta clicar mesmo assim
+  await alvo.scrollIntoViewIfNeeded({ timeout: 6000 }).catch(() => {});
+  await pausaCurta(300, 900);
+
+  const antes = (page.url().match(/currentJobId=(\d+)/) || [])[1];
+  const tituloAntes = await page.title().catch(() => '');
+
+  // o card às vezes fica coberto por overlay ou é re-renderizado no meio do
+  // caminho; o clique forçado resolve e não muda o que acontece na página
+  try {
+    await alvo.click({ timeout: 8000 });
+  } catch {
+    await alvo.click({ timeout: 5000, force: true });
   }
 
-  const descricao = await primeiroQueExistir(
-    page,
-    ['div.jobs-description__content', 'div#job-details', 'div.jobs-box__html-content', 'article.jobs-description__container'],
-    6000
-  );
+  // espera a URL E o <title> trocarem — é de lá que saem cargo e empresa
+  for (let i = 0; i < 25; i++) {
+    await dormir(400);
+    const agora = (page.url().match(/currentJobId=(\d+)/) || [])[1];
+    const tituloAgora = await page.title().catch(() => '');
+    if (agora && agora !== antes && tituloAgora && tituloAgora !== tituloAntes) break;
+  }
+  await pausaCurta(900, 1800);
 
-  const texto = descricao ? await descricao.innerText().catch(() => '') : '';
-  const cabecalho = await primeiroQueExistir(
-    page,
-    ['div.job-details-jobs-unified-top-card__primary-description-container', 'div.jobs-unified-top-card__primary-description'],
-    2000
-  );
-  const metaLocal = cabecalho ? await cabecalho.innerText().catch(() => '') : '';
+  const jobId = (page.url().match(/currentJobId=(\d+)/) || [])[1] || null;
 
-  const temEasyApply = !!(await primeiroQueExistir(
-    page,
-    [
-      'button.jobs-apply-button',
-      'button[aria-label*="Candidatura simplificada"]',
-      'button:has-text("Candidatura simplificada")',
-      'button:has-text("Easy Apply")',
-    ],
-    2500
-  ));
+  const detalhe = await page.evaluate(() => {
+    const corpo = document.body.innerText || '';
+    const m = corpo.match(/Sobre a vaga([\s\S]*?)(?:Sobre a empresa|Vagas semelhantes|$)/);
+    const texto = m ? m[1].trim() : corpo.slice(0, 8000);
+    const botao = !!document.querySelector(
+      '[data-view-name="job-apply-button"], button[aria-label*="candidatura simplificada" i]'
+    );
 
-  return { texto, metaLocal, temEasyApply };
+    // Título e empresa vêm do <title> da página, que o LinkedIn mantém no
+    // formato "Cargo | Empresa | LinkedIn".
+    // Não use querySelector('h1'): o primeiro h1 do documento é o contador de
+    // notificações da barra de navegação ("0 notificação"), não o da vaga.
+    // E não conte linhas do card: salário e selos deslocam tudo.
+    let titulo = '';
+    let empresa = '';
+    const partes = (document.title || '').split('|').map((s) => s.trim()).filter(Boolean);
+    if (partes.length >= 2 && !/^(vagas|jobs|linkedin)$/i.test(partes[0])) {
+      // o último pedaço é sempre "LinkedIn" e o penúltimo é a empresa; o cargo
+      // é todo o resto, porque há títulos de vaga que contêm "|"
+      // ("Mid-level Software Engineer | Professional Services Engineering")
+      const semMarca = partes[partes.length - 1].toLowerCase() === 'linkedin' ? partes.slice(0, -1) : partes;
+      if (semMarca.length >= 2) {
+        empresa = semMarca[semMarca.length - 1];
+        titulo = semMarca.slice(0, -1).join(' | ');
+      } else {
+        titulo = semMarca[0] || '';
+      }
+      titulo = titulo.replace(/\s*\(vaga verificada\)\s*/i, '').trim();
+    }
+
+    // Local: a linha com "•" dentro do bloco que contém o botão de candidatura
+    let local = '';
+    const btn = document.querySelector('[data-view-name="job-apply-button"]');
+    const cabecalho = btn?.closest('div')?.parentElement?.parentElement;
+    if (cabecalho) {
+      const linha = (cabecalho.innerText || '')
+        .split('\n')
+        .map((s) => s.trim())
+        .find((s) => s.includes('•'));
+      if (linha) {
+        const p = linha.split('•').map((s) => s.trim());
+        if (!empresa) empresa = p[0] || '';
+        local = p.slice(1).join(' • ').replace(/\s*·.*$/, '').trim();
+      }
+    }
+
+    return { texto: texto.slice(0, 12000), temEasyApply: botao, titulo, empresa, local };
+  });
+
+  return { jobId, ...detalhe };
 }
 
 export async function descobrir(page) {
   log.titulo('Descobrindo vagas');
-  const candidatas = [];
+
+  const paraFila = [];
+  const idsVistos = new Set();
+  const assinaturasVistas = new Set();
 
   for (const b of busca.buscas || []) {
     for (let pag = 0; pag < (busca.paginasPorBusca || 1); pag++) {
       const url = montarURL(b, pag);
       log.info(`busca "${b.nome}" — página ${pag + 1}`);
+
       await page.goto(url, { waitUntil: 'domcontentloaded' });
-      await pausaCurta(2000, 4000);
+      if (!(await esperarHidratacao(page))) {
+        log.aviso('   a página não hidratou a tempo — pulando');
+        await screenshot(page, 'sem-hidratacao');
+        continue;
+      }
       await verificarBloqueio(page);
 
-      const cards = await coletarCards(page);
+      await rolarLista(page);
+      const cards = await marcarCards(page);
       log.dim(`   ${cards.length} vagas na página`);
-      if (!cards.length) break;
+      if (!cards.length) {
+        await screenshot(page, 'sem-cards');
+        break;
+      }
 
       for (const c of cards) {
+        const assinatura = norm(c.titulo + '|' + c.empresa);
+        if (assinaturasVistas.has(assinatura)) continue;
+        assinaturasVistas.add(assinatura);
+
         const bloqT = bloqueadoPorTitulo(c.titulo);
         if (bloqT) {
           log.dim(`   ✗ "${c.titulo}" — título bloqueado (${bloqT})`);
@@ -184,60 +294,71 @@ export async function descobrir(page) {
           log.dim(`   ✗ "${c.titulo}" @ ${c.empresa} — empresa bloqueada`);
           continue;
         }
-        candidatas.push({ ...c, busca: b.nome });
+
+        try {
+          const d = await abrirCard(page, c.idx);
+          const { jobId, texto, temEasyApply } = d;
+          if (!jobId || idsVistos.has(jobId)) continue;
+          idsVistos.add(jobId);
+
+          // o painel de detalhe é a fonte confiável; o card é só um palpite
+          const titulo = d.titulo || c.titulo;
+          const empresa = d.empresa || c.empresa;
+          const local = d.local || c.local;
+
+          // rechecagem com o título de verdade
+          const bloqReal = bloqueadoPorTitulo(titulo);
+          if (bloqReal) {
+            log.dim(`   ✗ "${titulo}" — título bloqueado (${bloqReal})`);
+            continue;
+          }
+
+          const item = {
+            jobId,
+            titulo,
+            empresa,
+            local,
+            url: 'https://www.linkedin.com/jobs/view/' + jobId + '/',
+            busca: b.nome,
+          };
+
+          if (!temEasyApply) {
+            log.dim(`   ✗ ${titulo} — sem candidatura simplificada`);
+            paraFila.push({ ...item, score: 0, status: STATUS.SEM_EASY_APLY, detalhe: 'sem Easy Apply' });
+            continue;
+          }
+
+          const r = pontuar(perfil, { titulo, empresa, local, texto });
+          const completo = {
+            ...item,
+            score: r.score,
+            prioridade: r.prioridade,
+            batem: r.batem.map((x) => x.skill),
+            faltam: r.faltam,
+            notas: r.notas,
+          };
+
+          if (r.score < env.scoreMinimo) {
+            log.dim(`   ✗ ${titulo} @ ${empresa} — score ${r.score} < ${env.scoreMinimo}`);
+            paraFila.push({ ...completo, status: STATUS.PULADA, detalhe: `score ${r.score} abaixo do mínimo` });
+          } else {
+            log.ok(`   ✓ ${titulo} @ ${empresa} — score ${r.score}`);
+            paraFila.push({ ...completo, status: STATUS.PENDENTE });
+          }
+
+          await dormir(1500 + Math.random() * 2500);
+        } catch (e) {
+          if (e.name === 'PrecisaDeVoce') throw e;
+          log.aviso(`   ! erro em "${c.titulo}": ${e.message.split('\n')[0]}`);
+        }
       }
 
-      await dormir(3000 + Math.random() * 4000); // não varre páginas em rajada
-    }
-  }
-
-  // dedupe entre buscas
-  const unicas = [...new Map(candidatas.map((c) => [c.jobId, c])).values()];
-  log.info(`${unicas.length} vagas únicas passaram pelo filtro de título. Lendo descrições...`);
-
-  const paraFila = [];
-  for (const c of unicas) {
-    try {
-      const { texto, metaLocal, temEasyApply } = await lerDescricao(page, c.jobId);
-
-      if (!temEasyApply) {
-        log.dim(`   ✗ ${c.titulo} — sem candidatura simplificada`);
-        paraFila.push({ ...c, score: 0, status: STATUS.SEM_EASY_APLY, detalhe: 'sem Easy Apply' });
-        continue;
-      }
-
-      const r = pontuar(perfil, {
-        titulo: c.titulo,
-        empresa: c.empresa,
-        local: c.local + ' ' + metaLocal,
-        texto,
-      });
-
-      const item = {
-        ...c,
-        score: r.score,
-        prioridade: r.prioridade,
-        batem: r.batem.map((x) => x.skill),
-        faltam: r.faltam,
-        notas: r.notas,
-      };
-
-      if (r.score < env.scoreMinimo) {
-        log.dim(`   ✗ ${c.titulo} — score ${r.score} < ${env.scoreMinimo}`);
-        paraFila.push({ ...item, status: STATUS.PULADA, detalhe: `score ${r.score} abaixo do mínimo` });
-      } else {
-        log.ok(`   ✓ ${c.titulo} @ ${c.empresa} — score ${r.score}`);
-        paraFila.push({ ...item, status: STATUS.PENDENTE });
-      }
-
-      await dormir(2000 + Math.random() * 3000);
-    } catch (e) {
-      if (e.name === 'PrecisaDeVoce') throw e;
-      log.aviso(`   ! erro lendo ${c.jobId}: ${e.message}`);
+      await dormir(3000 + Math.random() * 4000);
     }
   }
 
   const n = enfileirar(paraFila);
-  log.ok(`${n} vagas novas na fila (${paraFila.filter((p) => p.status === STATUS.PENDENTE).length} pendentes de candidatura)`);
+  const pendentes = paraFila.filter((p) => p.status === STATUS.PENDENTE).length;
+  log.ok(`${n} vagas novas na fila (${pendentes} pendentes de candidatura)`);
   return n;
 }

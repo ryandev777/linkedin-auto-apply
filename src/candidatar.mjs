@@ -1,15 +1,23 @@
 import { ENVIA_DE_VERDADE, pausaCurta, dormir } from './config.mjs';
 import { log, screenshot, registrarCSV } from './log.mjs';
-import { verificarBloqueio, primeiroQueExistir, PrecisaDeVoce } from './browser.mjs';
+import { verificarBloqueio, primeiroQueExistir, esperarHidratacao, PrecisaDeVoce } from './browser.mjs';
 import { preencherPasso, errosDoPasso, PerguntaDesconhecida } from './formulario.mjs';
 import { STATUS } from './fila.mjs';
 
+// O LinkedIn passou a usar classes CSS com nome gerado (cfsj5c, cfskdg...), que
+// mudam a cada deploy deles. O que sobrou de estável é data-view-name, os
+// atributos ARIA e o texto. Nessa ordem.
+// Atenção: [attr*="..."] é case-sensitive; o aria-label real é
+// "Usar a candidatura simplificada para esta vaga" (minúsculo). Por isso
+// :has-text(), que ignora caixa, vem junto.
 const SEL_BOTAO_APLICAR = [
-  'button.jobs-apply-button',
-  'button[aria-label*="Candidatura simplificada"]',
-  'button[aria-label*="Easy Apply"]',
+  'button[data-view-name="job-apply-button"]',
+  '[data-view-name="job-apply-button"]',
+  'button[aria-label*="candidatura simplificada" i]',
+  'button[aria-label*="easy apply" i]',
   'button:has-text("Candidatura simplificada")',
   'button:has-text("Easy Apply")',
+  'button.jobs-apply-button',
 ];
 const SEL_MODAL = [
   'div.jobs-easy-apply-modal',
@@ -98,7 +106,8 @@ export async function candidatar(page, item) {
   };
 
   await page.goto(item.url, { waitUntil: 'domcontentloaded' });
-  await pausaCurta(1500, 3000);
+  // a página responde em ~1s mas o botão de candidatura só aparece lá pelos 7s
+  await esperarHidratacao(page);
   await verificarBloqueio(page);
 
   // já candidatado? o LinkedIn mostra "Candidatura enviada"
