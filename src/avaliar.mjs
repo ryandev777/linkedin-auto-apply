@@ -173,10 +173,25 @@ export function pontuar(perfil, vaga) {
   // é que caímos no texto.
   const loc = norm(vaga.local || '') || norm(vaga.texto || '');
   const ehRemoto = /remot|home office|anywhere/.test(loc);
+  const ehHibrido = /hibrido|hybrid/.test(loc);
   const cidadeOk = [...perfil.localidade.hibrido, ...perfil.localidade.presencial].some((c) =>
     loc.includes(norm(c))
   );
-  if (ehRemoto && perfil.localidade.remoto) {
+
+  let localReprovado = false;
+
+  if (perfil.localidade.somenteRemoto) {
+    // Híbrido conta como presencial: continua exigindo ir ao escritório, e
+    // muitas vagas se anunciam como "Remoto (Híbrido)". Sem informação de
+    // local, deixa passar e o score decide.
+    if (ehRemoto && !ehHibrido) {
+      score += 10;
+      notas.push('+10 remoto');
+    } else if (loc) {
+      localReprovado = true;
+      notas.push('✗ descartada: não é 100% remota');
+    }
+  } else if (ehRemoto && perfil.localidade.remoto) {
     score += 10;
     notas.push('+10 remoto');
   } else if (cidadeOk) {
@@ -209,7 +224,7 @@ export function pontuar(perfil, vaga) {
     }
   }
 
-  let descartar = false;
+  let descartar = localReprovado;
   for (const ex of perfil.excluir || []) {
     try {
       if (new RegExp(ex.regex, 'i').test(t)) {

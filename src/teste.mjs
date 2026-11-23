@@ -60,6 +60,24 @@ teste('"Sr" sem ponto é reconhecido como sênior', () => {
   );
 });
 
+teste('vaga híbrida é descartada — híbrido exige ir ao escritório', () => {
+  const r = pontuar(perfil, {
+    titulo: 'Desenvolvedor Full Stack Júnior',
+    local: 'Fortaleza, CE (Híbrido)',
+    texto: 'Node.js, React, TypeScript, NestJS, PostgreSQL.',
+  });
+  verdade(r.descartar, 'híbrida deveria ser descartada; notas: ' + r.notas.join(' | '));
+});
+
+teste('vaga presencial é descartada mesmo na cidade dele', () => {
+  const r = pontuar(perfil, {
+    titulo: 'Desenvolvedor Backend Júnior',
+    local: 'Fortaleza, CE (Presencial)',
+    texto: 'Node.js, NestJS, TypeScript, PostgreSQL, Docker.',
+  });
+  verdade(r.descartar, 'presencial deveria ser descartada; notas: ' + r.notas.join(' | '));
+});
+
 teste('menção solta a "remoto" no texto não dá bônus a vaga presencial', () => {
   // era assim que uma vaga híbrida em São Paulo tirava 72
   const r = pontuar(perfil, {
@@ -68,8 +86,8 @@ teste('menção solta a "remoto" no texto não dá bônus a vaga presencial', ()
     texto: 'Node.js, React, TypeScript. O time tem reuniões remotas e trabalho remoto ocasional.',
   });
   verdade(
-    r.notas.some((n) => n.includes('-25')),
-    'deveria penalizar o local; notas: ' + r.notas.join(' | ')
+    r.descartar && !r.notas.some((n) => n.includes('+10 remoto')),
+    'não pode ganhar bônus de remoto; notas: ' + r.notas.join(' | ')
   );
 });
 
