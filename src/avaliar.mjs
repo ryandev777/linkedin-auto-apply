@@ -167,7 +167,11 @@ export function pontuar(perfil, vaga) {
     notas.push('0 título fora dos cargos-alvo');
   }
 
-  const loc = norm([vaga.local, vaga.texto].filter(Boolean).join(' '));
+  // A localidade sai do CAMPO de local, não do texto da vaga. Misturar os dois
+  // fazia qualquer menção solta a "remoto" no meio da descrição dar bônus de
+  // remoto a uma vaga presencial em outra cidade. Só se o campo estiver vazio
+  // é que caímos no texto.
+  const loc = norm(vaga.local || '') || norm(vaga.texto || '');
   const ehRemoto = /remot|home office|anywhere/.test(loc);
   const cidadeOk = [...perfil.localidade.hibrido, ...perfil.localidade.presencial].some((c) =>
     loc.includes(norm(c))
@@ -183,7 +187,8 @@ export function pontuar(perfil, vaga) {
     notas.push('-25 presencial fora da sua cidade');
   }
 
-  const senior = /\b(senior|sr\.|especialista|staff|principal|tech lead|arquiteto)\b/.test(t);
+  // "sr" aparece sem ponto com frequência ("Full Stack Sr", "FULLSTACK SR,")
+  const senior = /\b(senior|sr\.?|especialista|staff|principal|tech lead|arquiteto)\b/.test(t);
   const pleno = /\b(pleno|mid level|mid-level)\b/.test(t);
   const junior = /\b(junior|jr\.?|trainee|iniciante|primeiro emprego)\b/.test(t);
   const estagio = /\b(estagio|estagiario|internship)\b/.test(t);

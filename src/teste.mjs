@@ -48,6 +48,40 @@ teste('vaga sênior presencial fora da cidade é rebaixada', () => {
   verdade(r.score < 30, 'score veio ' + r.score);
 });
 
+teste('"Sr" sem ponto é reconhecido como sênior', () => {
+  const r = pontuar(perfil, {
+    titulo: 'Analista desenvolvedor Full Stack Sr (Node js + React)',
+    local: 'Brasil (Remoto)',
+    texto: 'Node.js, React, TypeScript, PostgreSQL.',
+  });
+  verdade(
+    r.notas.some((n) => n.includes('sênior') || n.includes('senior')),
+    'deveria penalizar por sênior; notas: ' + r.notas.join(' | ')
+  );
+});
+
+teste('menção solta a "remoto" no texto não dá bônus a vaga presencial', () => {
+  // era assim que uma vaga híbrida em São Paulo tirava 72
+  const r = pontuar(perfil, {
+    titulo: 'Desenvolvedor Full Stack Júnior',
+    local: 'São Paulo, SP (Híbrido)',
+    texto: 'Node.js, React, TypeScript. O time tem reuniões remotas e trabalho remoto ocasional.',
+  });
+  verdade(
+    r.notas.some((n) => n.includes('-25')),
+    'deveria penalizar o local; notas: ' + r.notas.join(' | ')
+  );
+});
+
+teste('vaga realmente remota continua ganhando o bônus', () => {
+  const r = pontuar(perfil, {
+    titulo: 'Desenvolvedor Backend Node.js Júnior',
+    local: 'Brasil (Remoto)',
+    texto: 'Node.js, NestJS, TypeScript, PostgreSQL, Docker.',
+  });
+  verdade(r.notas.some((n) => n.includes('+10 remoto')), 'notas: ' + r.notas.join(' | '));
+});
+
 teste('banco de talentos é descartado de cara', () => {
   const r = pontuar(perfil, {
     titulo: 'Desenvolvedor Full Stack',
