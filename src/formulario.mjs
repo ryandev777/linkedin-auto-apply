@@ -73,78 +73,129 @@ async function mapearCampos(modal) {
       return s.display !== 'none' && s.visibility !== 'hidden' && el.offsetParent !== null;
     };
 
-    // radios: agrupa por name, um descritor por grupo
-    const gruposRadio = new Map();
-    for (const el of raiz.querySelectorAll('input[type="radio"]')) {
-      if (!visivel(el) && !el.closest('fieldset')) continue;
-      const nome = el.name || rotuloDe(el);
-      if (!gruposRadio.has(nome)) gruposRadio.set(nome, []);
-      gruposRadio.get(nome).push(el);
-    }
-    for (const [nome, els] of gruposRadio) {
-      const marca = String(idx++);
-      els.forEach((e, i) => e.setAttribute('data-bot-field', marca + ':' + i));
-      const opcoes = els.map((e) => {
-        const l = e.id ? raiz.querySelector(`label[for="${CSS.escape(e.id)}"]`) : null;
-        return (l?.innerText || e.value || '').trim();
-      });
-      descritores.push({
-        marca,
-        tipo: 'radio',
-        rotulo: rotuloDe(els[0]),
-        opcoes,
-        obrigatorio: els.some((e) => e.required || e.getAttribute('aria-required') === 'true') || !!els[0].closest('fieldset'),
-        jaRespondido: els.some((e) => e.checked),
-        nome,
-      });
-    }
+    /**
+     * Rótulos das opções de um grupo de radio ("Yes"/"No").
+     *
+     * Na UI nova o input é invisível e estilizado: value é null, aria-label é
+     * null e o <label for> existe mas está VAZIO (é só a bolinha desenhada).
+     * O texto fica num ancestral — mas qual? Subir um número fixo de níveis
+     * erra: perto demais devolve vazio, longe demais devolve a pergunta
+     * inteira repetida em todas as opções.
+     *
+     * A regra confiável é comparativa: o rótulo é o texto que DIFERE entre as
+     * alternativas do mesmo grupo. Se os textos são iguais, não são rótulos de
+     * opção — são o container da pergunta. Então subimos nível a nível até os
+     * textos ficarem distintos entre si.
+     */
+    const rotulosDoGrupo = (els) => {
+      const limpar = (t) => String(t || '').trim().split('\n')[0].trim();
 
-    // selects
-    for (const el of raiz.querySelectorAll('select')) {
-      if (!visivel(el)) continue;
-      const marca = String(idx++);
-      el.setAttribute('data-bot-field', marca);
-      const opcoes = [...el.options].map((o) => o.textContent.trim()).filter(Boolean);
-      descritores.push({
-        marca,
-        tipo: 'select',
-        rotulo: rotuloDe(el),
-        opcoes,
-        obrigatorio: el.required || el.getAttribute('aria-required') === 'true',
-        jaRespondido: !!el.value && !/^(selecion|select|choose|--)/i.test(el.options[el.selectedIndex]?.text || ''),
+      const diretos = els.map((e) => {
+        for (const c of [
+          e.id ? raiz.querySelector(`label[for="${CSS.escape(e.id)}"]`)?.innerText : null,
+          e.closest('label')?.innerText,
+          e.getAttribute('aria-label'),
+        ]) {
+          const t = limpar(c);
+          if (t && t.toLowerCase() !== 'on' && t.length <= 60) return t;
+        }
+        return null;
       });
-    }
+      if (diretos.every(Boolean) && new Set(diretos).size === els.length) return diretos;
 
-    // checkboxes
-    for (const el of raiz.querySelectorAll('input[type="checkbox"]')) {
-      if (!visivel(el)) continue;
-      const marca = String(idx++);
-      el.setAttribute('data-bot-field', marca);
-      descritores.push({
-        marca,
-        tipo: 'checkbox',
-        rotulo: rotuloDe(el),
-        obrigatorio: el.required || el.getAttribute('aria-required') === 'true',
-        jaRespondido: el.checked,
-        id: el.id,
-      });
-    }
+      for (let nivel = 1; nivel <= 5; nivel++) {
+        const textos = els.map((e) => {
+          let el = e;
+          for (let i = 0; i < nivel && el; i++) el = el.parentElement;
+          return limpar(el?.innerText || el?.textContent);
+        });
+        if (textos.every((t) => t && t.length <= 60) && new Set(textos).size === els.length) {
+          return textos;
+        }
+      }
 
-    // textos, números e textareas
-    for (const el of raiz.querySelectorAll(
-      'input[type="text"], input[type="number"], input[type="tel"], input[type="email"], input:not([type]), textarea'
-    )) {
+      return els.map((e, i) => limpar(e.getAttribute('value')) || `opção ${i + 1}`);
+    };
+
+    // Percorre os campos na ORDEM DO DOM, como um humano preencheria.
+    // Antes isto era agrupado por tipo (todos os radios, depois os selects,
+    // depois os textos): se um radio abortasse a vaga, os campos de texto que
+    // vinham ANTES dele no formulário nunca chegavam a ser preenchidos.
+    const radiosVistos = new Set();
+
+    for (const el of raiz.querySelectorAll('input, select, textarea')) {
+      const tag = el.tagName.toLowerCase();
+      const tipoInput = (el.getAttribute('type') || '').toLowerCase();
+
+      // radio: um descritor por grupo, na posição do primeiro do grupo
+      if (tag === 'input' && tipoInput === 'radio') {
+        const nome = el.name || rotuloDe(el);
+        if (radiosVistos.has(nome)) continue;
+        radiosVistos.add(nome);
+
+        const els = nome && el.name
+          ? [...raiz.querySelectorAll(`input[type="radio"][name="${CSS.escape(nome)}"]`)]
+          : [el];
+        const marca = String(idx++);
+        els.forEach((e, i) => e.setAttribute('data-bot-field', marca + ':' + i));
+        descritores.push({
+          marca,
+          tipo: 'radio',
+          rotulo: rotuloDe(els[0]),
+          opcoes: rotulosDoGrupo(els),
+          obrigatorio:
+            els.some((e) => e.required || e.getAttribute('aria-required') === 'true') ||
+            !!els[0].closest('fieldset') ||
+            /\*/.test(rotuloDe(els[0])),
+          jaRespondido: els.some((e) => e.checked),
+          nome,
+        });
+        continue;
+      }
+
       if (!visivel(el)) continue;
-      const marca = String(idx++);
-      el.setAttribute('data-bot-field', marca);
-      descritores.push({
-        marca,
-        tipo: el.tagName === 'TEXTAREA' ? 'textarea' : el.type === 'number' ? 'number' : 'texto',
-        rotulo: rotuloDe(el),
-        obrigatorio: el.required || el.getAttribute('aria-required') === 'true',
-        jaRespondido: !!el.value?.trim(),
-        valorAtual: el.value?.trim() || '',
-      });
+
+      if (tag === 'select') {
+        const marca = String(idx++);
+        el.setAttribute('data-bot-field', marca);
+        descritores.push({
+          marca,
+          tipo: 'select',
+          rotulo: rotuloDe(el),
+          opcoes: [...el.options].map((o) => o.textContent.trim()).filter(Boolean),
+          obrigatorio: el.required || el.getAttribute('aria-required') === 'true',
+          jaRespondido:
+            !!el.value && !/^(selecion|select|choose|--)/i.test(el.options[el.selectedIndex]?.text || ''),
+        });
+        continue;
+      }
+
+      if (tag === 'input' && tipoInput === 'checkbox') {
+        const marca = String(idx++);
+        el.setAttribute('data-bot-field', marca);
+        descritores.push({
+          marca,
+          tipo: 'checkbox',
+          rotulo: rotuloDe(el),
+          obrigatorio: el.required || el.getAttribute('aria-required') === 'true',
+          jaRespondido: el.checked,
+          id: el.id,
+        });
+        continue;
+      }
+
+      if (tag === 'textarea' || ['text', 'number', 'tel', 'email', ''].includes(tipoInput)) {
+        const marca = String(idx++);
+        el.setAttribute('data-bot-field', marca);
+        descritores.push({
+          marca,
+          tipo: tag === 'textarea' ? 'textarea' : tipoInput === 'number' ? 'number' : 'texto',
+          rotulo: rotuloDe(el),
+          obrigatorio: el.required || el.getAttribute('aria-required') === 'true' || /\*/.test(rotuloDe(el)),
+          jaRespondido: !!el.value?.trim(),
+          valorAtual: el.value?.trim() || '',
+        });
+      }
     }
 
     return descritores;
@@ -223,7 +274,16 @@ export async function preencherPasso(modal, page, contextoVaga) {
           throw new PerguntaDesconhecida(rotulo, 'radio (nenhuma opção casou com "' + valor + '")', c.opcoes);
         }
         const i = c.opcoes.indexOf(opcao);
-        await modal.locator(`[data-bot-field="${c.marca}:${i}"]`).first().check({ force: true });
+        const alvo = modal.locator(`[data-bot-field="${c.marca}:${i}"]`).first();
+        await alvo.scrollIntoViewIfNeeded({ timeout: 4000 }).catch(() => {});
+        try {
+          await alvo.check({ force: true, timeout: 5000 });
+        } catch {
+          // o input do radio é invisível (a bolinha é desenhada por CSS), então
+          // o Playwright não acha ponto clicável. O clique via JS dispara os
+          // mesmos eventos que o React escuta, sem depender de viewport.
+          await alvo.evaluate((el) => el.click());
+        }
       } else if (c.tipo === 'select') {
         const opcao = casarOpcao(c.opcoes, String(valor));
         if (!opcao) {
@@ -232,10 +292,16 @@ export async function preencherPasso(modal, page, contextoVaga) {
         }
         await modal.locator(`[data-bot-field="${c.marca}"]`).first().selectOption({ label: opcao });
       } else if (c.tipo === 'checkbox') {
-        await modal
-          .locator(`[data-bot-field="${c.marca}"]`)
-          .first()
-          .setChecked(valor === true || norm(valor) === 'sim' || norm(valor) === 'true', { force: true });
+        const marcar = valor === true || norm(valor) === 'sim' || norm(valor) === 'true';
+        const alvo = modal.locator(`[data-bot-field="${c.marca}"]`).first();
+        await alvo.scrollIntoViewIfNeeded({ timeout: 4000 }).catch(() => {});
+        try {
+          await alvo.setChecked(marcar, { force: true, timeout: 5000 });
+        } catch {
+          await alvo.evaluate((el, q) => {
+            if (el.checked !== q) el.click();
+          }, marcar);
+        }
       } else {
         const loc = modal.locator(`[data-bot-field="${c.marca}"]`).first();
         await loc.click({ timeout: 5000 }).catch(() => {});
