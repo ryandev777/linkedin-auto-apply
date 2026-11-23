@@ -97,6 +97,29 @@ teste('NoSQL responde Não — ele não usou', () => {
   igual(buscarResposta('Experiência com Redis?').valor, '0');
 });
 
+teste('tecnologia escrita por extenso também é reconhecida', () => {
+  // "AWS" e "Amazon Web Services" são a mesma coisa; a sigla sozinha não basta
+  igual(buscarResposta('Há quantos anos você já usa Amazon Web Services no trabalho?').valor, '0');
+  igual(buscarResposta('Experiência com Google Cloud?').valorSimNao, 'Não');
+});
+
+teste('processamento assíncrono responde Sim — é o RabbitMQ dele', () => {
+  igual(buscarResposta('Possui experiência com processamento assíncrono?').valorSimNao, 'Sim');
+  igual(buscarResposta('Já trabalhou com mensageria?').valorSimNao, 'Sim');
+});
+
+teste('pipeline de dados responde Não — ele não fez engenharia de dados', () => {
+  igual(buscarResposta('Experiência com pipelines de dados?').valorSimNao, 'Não');
+  igual(buscarResposta('Já usou Airflow?').valor, '0');
+});
+
+teste('"pipelines de dados E assíncrono" junto responde Não', () => {
+  igual(
+    buscarResposta('Possui experiência com pipelines de dados e processamento assíncrono?').valorSimNao,
+    'Não'
+  );
+});
+
 teste('"SQL e NoSQL" na mesma pergunta responde Não, não Sim', () => {
   // a regra de NoSQL vem antes de propósito: responder "Sim" aqui seria
   // afirmar experiência em NoSQL que ele não tem
