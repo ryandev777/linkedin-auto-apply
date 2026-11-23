@@ -105,14 +105,25 @@ export async function estaLogado(page) {
   return !/\/uas\/login|\/login|\/authwall|\/checkpoint\//.test(url);
 }
 
-/** Primeiro seletor da lista que existir na página. */
+/**
+ * Primeiro elemento VISÍVEL entre os seletores, na ordem dada.
+ *
+ * Importante: percorre todos os elementos que casam, não só o .first().
+ * O LinkedIn mantém overlays escondidos que casam com seletores genéricos
+ * (o widget de Mensagens é um role="dialog" e vem antes no DOM), então olhar
+ * só o primeiro fazia o bot concluir que o modal de candidatura não existia.
+ */
 export async function primeiroQueExistir(scope, seletores, timeout = 8000) {
   const fim = Date.now() + timeout;
   while (Date.now() < fim) {
     for (const sel of seletores) {
-      const loc = scope.locator(sel).first();
       try {
-        if ((await loc.count()) > 0 && (await loc.isVisible())) return loc;
+        const todos = scope.locator(sel);
+        const n = Math.min(await todos.count(), 8);
+        for (let i = 0; i < n; i++) {
+          const loc = todos.nth(i);
+          if (await loc.isVisible().catch(() => false)) return loc;
+        }
       } catch {}
     }
     await new Promise((r) => setTimeout(r, 250));

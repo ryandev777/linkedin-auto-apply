@@ -179,8 +179,11 @@ export async function preencherPasso(modal, page, contextoVaga) {
   for (const c of campos) {
     const rotulo = (c.rotulo || '').replace(/\s+/g, ' ').trim();
 
-    // "seguir a empresa" — decisão sua, não é pergunta de triagem
-    if (/seguir|follow/i.test(rotulo) && c.tipo === 'checkbox') {
+    // "seguir a empresa" — decisão sua, não é pergunta de triagem.
+    // O rótulo real é "Siga a empresa X para ficar por dentro...", não
+    // "seguir": sem o "siga" aqui, o checkbox ficava marcado por padrão e
+    // você passava a seguir toda empresa onde se candidatasse.
+    if (/seguir|siga|follow/i.test(rotulo) && c.tipo === 'checkbox') {
       const alvo = respostas.seguirEmpresa === true;
       if (c.jaRespondido !== alvo) {
         const loc = modal.locator(`[data-bot-field="${c.marca}"]`).first();

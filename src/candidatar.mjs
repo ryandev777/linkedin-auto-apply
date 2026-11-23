@@ -19,33 +19,50 @@ const SEL_BOTAO_APLICAR = [
   'button:has-text("Easy Apply")',
   'button.jobs-apply-button',
 ];
+// O modal de candidatura é um <dialog> NATIVO do HTML. Não existe nenhum
+// role="dialog" na página — procurar por isso nunca ia funcionar.
+// Dentro dele, o LinkedIn marca os blocos com data-view-name/data-testid,
+// que é o que há de mais estável aqui.
 const SEL_MODAL = [
+  'div[data-view-name="unified-apply"]',
+  'div[data-testid="dialog-content"]',
+  'dialog[open]',
+  'dialog',
   'div.jobs-easy-apply-modal',
-  'div[data-test-modal][role="dialog"]',
-  'div[aria-labelledby="jobs-apply-header"]',
-  'div[role="dialog"]',
 ];
 const SEL_ENVIAR = [
-  'button[aria-label*="Enviar candidatura"]',
-  'button[aria-label*="Submit application"]',
+  'button[data-view-name="submit-unify"]',
+  'button[data-view-name*="submit"]',
+  'button[aria-label*="enviar candidatura" i]',
+  'button[aria-label*="submit application" i]',
   'button:has-text("Enviar candidatura")',
   'button:has-text("Submit application")',
 ];
+// Atenção: em pt-BR o botão de revisão se chama "Avaliar", não "Revisar".
 const SEL_REVISAR = [
-  'button[aria-label*="Revisar"]',
-  'button[aria-label*="Review"]',
+  'button[data-view-name="review-unify"]',
+  'button[data-view-name*="review"]',
+  'button[aria-label*="revisar" i]',
+  'button:has-text("Avaliar")',
   'button:has-text("Revisar")',
   'button:has-text("Review")',
 ];
 const SEL_AVANCAR = [
+  'button[data-view-name="continue-unify"]',
   'button[data-easy-apply-next-button]',
-  'button[aria-label*="Avançar"]',
-  'button[aria-label*="Continue to next step"]',
+  'button[aria-label*="avançar" i]',
   'button:has-text("Avançar")',
   'button:has-text("Próxima")',
   'button:has-text("Next")',
+  'button:has-text("Continuar")',
 ];
-const SEL_FECHAR = ['button[aria-label*="Dispensar"]', 'button[aria-label*="Dismiss"]', 'button.artdeco-modal__dismiss'];
+const SEL_FECHAR = [
+  'button[aria-label*="dispensar" i]',
+  'button[aria-label*="fechar" i]',
+  'button[aria-label*="dismiss" i]',
+  'button[aria-label*="close" i]',
+  'button.artdeco-modal__dismiss',
+];
 const SEL_DESCARTAR = [
   'button[data-control-name="discard_application_confirm_btn"]',
   'button:has-text("Descartar")',
@@ -55,16 +72,61 @@ const SEL_DESCARTAR = [
 /** Fecha o modal sem enviar. Usado no dry-run e quando aborta. */
 async function desistir(page, motivo) {
   log.dim('      fechando o modal sem enviar (' + motivo + ')');
-  const fechar = await primeiroQueExistir(page, SEL_FECHAR, 4000);
-  if (fechar) {
-    await fechar.click({ timeout: 4000 }).catch(() => {});
-    await pausaCurta(600, 1200);
-    const descartar = await primeiroQueExistir(page, SEL_DESCARTAR, 3000);
-    if (descartar) await descartar.click({ timeout: 4000 }).catch(() => {});
-  }
-  await pausaCurta(500, 1000);
-  // garante que não sobrou modal aberto
+
+  // <dialog> nativo fecha com Escape; é o caminho mais confiável e não
+  // depende de achar o X no cabeçalho
   await page.keyboard.press('Escape').catch(() => {});
+  await pausaCurta(600, 1200);
+
+  let aberto = await page.locator('dialog[open]').count().catch(() => 0);
+  if (aberto) {
+    const fechar = await primeiroQueExistir(page, SEL_FECHAR, 3000);
+    if (fechar) {
+      await fechar.click({ timeout: 4000 }).catch(() => {});
+      await pausaCurta(600, 1200);
+    }
+  }
+
+  // "descartar candidatura?" — confirma que sim
+  const descartar = await primeiroQueExistir(page, SEL_DESCARTAR, 3000);
+  if (descartar) {
+    await descartar.click({ timeout: 4000 }).catch(() => {});
+    await pausaCurta(500, 1000);
+  }
+
+  aberto = await page.locator('dialog[open]').count().catch(() => 0);
+  if (aberto) {
+    await page.keyboard.press('Escape').catch(() => {});
+    log.dim('      (modal insistiu em ficar aberto; segui com Escape)');
+  }
+}
+
+/**
+ * Rede de segurança: o botão de avanço é o último do rodapé do modal que não
+ * seja "Voltar"/"Cancelar". Vale para quando o LinkedIn renomeia o botão — já
+ * aconteceu com "Avaliar" (a tradução de "Review" em pt-BR).
+ * Devolve {loc, texto} ou null.
+ */
+async function botaoDeAvancoPorPosicao(page) {
+  const textos = await page
+    .evaluate(() => {
+      const dlg = document.querySelector('dialog[open]') || document.querySelector('[data-view-name="unified-apply"]');
+      if (!dlg) return [];
+      const rodape = dlg.querySelector('footer') || dlg;
+      return [...rodape.querySelectorAll('button')]
+        .filter((b) => !b.disabled && b.offsetParent !== null)
+        .map((b) => (b.innerText || '').trim())
+        .filter(Boolean);
+    })
+    .catch(() => []);
+
+  const candidatos = textos.filter((t) => !/^(voltar|back|cancelar|cancel|descartar|discard)$/i.test(t));
+  if (!candidatos.length) return null;
+
+  const texto = candidatos[candidatos.length - 1];
+  const loc = page.locator('dialog[open] button', { hasText: texto }).last();
+  if (!(await loc.isVisible().catch(() => false))) return null;
+  return { loc, texto };
 }
 
 /** Impressão digital do passo atual, pra saber se o "Avançar" realmente avançou. */
@@ -167,10 +229,18 @@ export async function candidatar(page, item) {
         return finalizar(STATUS.APLICADA, 'enviada', totalPerguntas);
       }
 
-      // 2) revisar, senão avançar
-      const proximo =
+      // 2) revisar, senão avançar; por último, o botão pela posição no rodapé
+      let proximo =
         (await primeiroQueExistir(page, SEL_REVISAR, 1500)) ||
         (await primeiroQueExistir(page, SEL_AVANCAR, 2500));
+
+      if (!proximo) {
+        const fallback = await botaoDeAvancoPorPosicao(page);
+        if (fallback) {
+          log.dim(`      (botão não reconhecido; usando "${fallback.texto}" pela posição no rodapé)`);
+          proximo = fallback.loc;
+        }
+      }
 
       if (!proximo) {
         await screenshot(page, 'sem-botao-' + item.jobId);
