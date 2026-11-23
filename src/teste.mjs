@@ -48,6 +48,26 @@ teste('vaga sênior presencial fora da cidade é rebaixada', () => {
   verdade(r.score < 30, 'score veio ' + r.score);
 });
 
+teste('estágio remoto na stack dele é aceito', () => {
+  const r = pontuar(perfil, {
+    titulo: 'Estágio em Desenvolvimento de Software',
+    local: 'Brasil (Remoto)',
+    texto: 'Estágio para atuar com JavaScript, React, Node.js e PostgreSQL. Cursando a partir do 3º semestre.',
+  });
+  verdade(!r.descartar, 'não deveria descartar estágio');
+  verdade(r.notas.some((n) => n.includes('estágio')), 'notas: ' + r.notas.join(' | '));
+  verdade(r.score >= 55, 'score veio ' + r.score + ' — abaixo do mínimo da fila');
+});
+
+teste('estágio presencial continua descartado (só remoto)', () => {
+  const r = pontuar(perfil, {
+    titulo: 'Estágio em Desenvolvimento',
+    local: 'São Paulo, SP (Presencial)',
+    texto: 'Estágio com React e Node.js.',
+  });
+  verdade(r.descartar, 'presencial deveria cair mesmo sendo estágio');
+});
+
 teste('"Sr" sem ponto é reconhecido como sênior', () => {
   const r = pontuar(perfil, {
     titulo: 'Analista desenvolvedor Full Stack Sr (Node js + React)',

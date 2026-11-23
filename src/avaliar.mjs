@@ -212,6 +212,9 @@ export function pontuar(perfil, vaga) {
     if (estagio && !perfil.aceitaEstagio) {
       score -= 20;
       notas.push('-20 é estágio');
+    } else if (estagio) {
+      score += 5;
+      notas.push('+5 estágio');
     } else if (junior) {
       score += 5;
       notas.push('+5 júnior/trainee');
