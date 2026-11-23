@@ -80,6 +80,35 @@ export const TECH = {
   observabilidade: ['grafana', 'prometheus', 'datadog', 'sentry', 'observabilidade', 'new relic'],
 };
 
+/**
+ * A descrição está escrita em inglês?
+ * Uma vaga descrita em inglês exige inglês na prática, mesmo quando não diz.
+ * Heurística por palavras funcionais, que são as mais frequentes em qualquer
+ * texto e não aparecem em nomes de tecnologia.
+ */
+export function pareceIngles(texto) {
+  const t = ' ' + norm(texto).replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ') + ' ';
+  // medir em palavras, não em caracteres: é o que determina se há amostra
+  // suficiente para a contagem de palavras funcionais ser significativa
+  if (t.trim().split(' ').filter(Boolean).length < 40) return false;
+
+  const contar = (palavras) =>
+    palavras.reduce((n, p) => n + (t.split(' ' + p + ' ').length - 1), 0);
+
+  const pt = contar([
+    'de', 'da', 'do', 'que', 'para', 'com', 'nao', 'uma', 'voce', 'sua', 'ser',
+    'como', 'mais', 'nossa', 'nosso', 'experiencia', 'conhecimento', 'vaga',
+    'equipe', 'desenvolvimento', 'trabalho', 'empresa', 'atuar',
+  ]);
+  const en = contar([
+    'the', 'and', 'you', 'with', 'for', 'our', 'will', 'are', 'this', 'that',
+    'have', 'your', 'from', 'they', 'their', 'experience', 'requirements',
+    'skills', 'team', 'role', 'we', 'is', 'to',
+  ]);
+
+  return en > pt * 1.5 && en >= 10;
+}
+
 export function detectarTech(texto) {
   const t = ' ' + norm(texto).replace(/\s+/g, ' ') + ' ';
   const achados = new Set();

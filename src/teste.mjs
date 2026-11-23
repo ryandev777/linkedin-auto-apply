@@ -1,6 +1,6 @@
 // Testes das partes puras — rode antes de ligar MODO=real.
 //   node src/teste.mjs
-import { pontuar } from './avaliar.mjs';
+import { pontuar, pareceIngles } from './avaliar.mjs';
 import { buscarResposta, casarOpcao } from './formulario.mjs';
 import { perfil, intervaloComJitter, dentroDaJanela, env } from './config.mjs';
 
@@ -77,15 +77,30 @@ teste('pergunta de anos de experiência tem resposta', () => {
   verdade(r.valor !== null && r.valor !== undefined);
 });
 
-teste('pergunta de pretensão salarial NÃO tem resposta (vai pra revisão manual)', () => {
-  const r = buscarResposta('Qual sua pretensão salarial?');
-  verdade(r.achou, 'a regra existe');
-  igual(r.valor, null, 'precisa estar null até você definir a faixa:');
+teste('pretensão salarial responde 2500', () => {
+  igual(buscarResposta('Qual sua pretensão salarial?').valor, '2500');
+  igual(buscarResposta('Expectativa de remuneração').valor, '2500');
 });
 
-teste('pergunta de inglês NÃO tem resposta até você preencher', () => {
-  const r = buscarResposta('Qual seu nível de inglês?');
-  igual(r.valor, null);
+teste('pergunta de inglês NÃO tem resposta (vagas assim são descartadas antes)', () => {
+  igual(buscarResposta('Qual seu nível de inglês?').valor, null);
+});
+
+teste('banco relacional responde Sim — é o Postgres dele', () => {
+  igual(buscarResposta('Possui experiência com SQL?').valorSimNao, 'Sim');
+  igual(buscarResposta('Qual seu nível de PostgreSQL?').valor, '1');
+  igual(buscarResposta('Experiência com bancos de dados?').valorSimNao, 'Sim');
+});
+
+teste('NoSQL responde Não — ele não usou', () => {
+  igual(buscarResposta('Possui experiência com MongoDB?').valorSimNao, 'Não');
+  igual(buscarResposta('Experiência com Redis?').valor, '0');
+});
+
+teste('"SQL e NoSQL" na mesma pergunta responde Não, não Sim', () => {
+  // a regra de NoSQL vem antes de propósito: responder "Sim" aqui seria
+  // afirmar experiência em NoSQL que ele não tem
+  igual(buscarResposta('Possui experiência com bancos de dados SQL e NoSQL?').valorSimNao, 'Não');
 });
 
 teste('tecnologia que ele não usou responde 0, não o tempo de carreira', () => {
@@ -123,6 +138,41 @@ teste('autorização de trabalho responde Sim', () => {
 
 teste('patrocínio de visto responde Não', () => {
   igual(buscarResposta('Você precisa de patrocínio de visto?').valor, 'Não');
+});
+
+console.log('\nFILTRO DE INGLÊS\n');
+
+const VAGA_PT = `Estamos buscando uma pessoa desenvolvedora para atuar no nosso time de
+plataforma. Você vai trabalhar com o desenvolvimento de APIs em Node.js e NestJS, com banco de
+dados PostgreSQL. Procuramos alguém com experiência em TypeScript e conhecimento de Docker.
+A nossa equipe é distribuída e a vaga é remota para todo o Brasil. Oferecemos plano de saúde,
+vale refeição e auxílio home office. Venha fazer parte da nossa empresa e do nosso time.`;
+
+const VAGA_EN = `We are looking for a developer to join our platform team. You will work with the
+development of APIs in Node.js and NestJS, with a PostgreSQL database. We are looking for someone
+with experience in TypeScript and knowledge of Docker. Our team is distributed and this role is
+remote. The requirements for this position are listed below and we will review your skills.`;
+
+teste('descrição em português não é marcada como inglês', () => verdade(!pareceIngles(VAGA_PT)));
+teste('descrição em inglês é detectada', () => verdade(pareceIngles(VAGA_EN)));
+teste('texto curto demais não é classificado', () => verdade(!pareceIngles('Node.js developer')));
+
+teste('vaga que exige inglês avançado é descartada', () => {
+  const r = pontuar(perfil, {
+    titulo: 'Desenvolvedor Full Stack Júnior',
+    local: 'Remoto',
+    texto: 'React, Node.js, PostgreSQL. Requisitos: inglês avançado para reuniões com o cliente.',
+  });
+  verdade(r.descartar, 'deveria descartar');
+});
+
+teste('vaga que pede só inglês básico NÃO é descartada', () => {
+  const r = pontuar(perfil, {
+    titulo: 'Desenvolvedor Full Stack Júnior',
+    local: 'Remoto',
+    texto: 'React, Node.js, PostgreSQL, Docker, NestJS. Desejável inglês básico para leitura de documentação.',
+  });
+  verdade(!r.descartar, 'não deveria descartar inglês básico');
 });
 
 console.log('\nCASAMENTO DE OPÇÕES\n');

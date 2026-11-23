@@ -1,7 +1,7 @@
 import { perfil, busca, env, pausaCurta, dormir } from './config.mjs';
 import { log, screenshot } from './log.mjs';
 import { verificarBloqueio, esperarHidratacao } from './browser.mjs';
-import { pontuar, norm } from './avaliar.mjs';
+import { pontuar, norm, pareceIngles } from './avaliar.mjs';
 import { enfileirar, STATUS } from './fila.mjs';
 
 // Códigos dos filtros do LinkedIn (vão na querystring da busca)
@@ -325,6 +325,12 @@ export async function descobrir(page) {
           if (!temEasyApply) {
             log.dim(`   ✗ ${titulo} — sem candidatura simplificada`);
             paraFila.push({ ...item, score: 0, status: STATUS.SEM_EASY_APLY, detalhe: 'sem Easy Apply' });
+            continue;
+          }
+
+          if (busca.descartarVagaEmIngles && pareceIngles(texto)) {
+            log.dim(`   ✗ ${titulo} @ ${empresa} — descrição em inglês`);
+            paraFila.push({ ...item, score: 0, status: STATUS.PULADA, detalhe: 'descrição em inglês' });
             continue;
           }
 
