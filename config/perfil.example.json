@@ -161,5 +161,7 @@
     }
   ],
   "resumo": "Dois ou três períodos: o que você faz, com que stack, e o sistema mais relevante que você construiu.",
+  "_comentario_pitch": "Uma frase, em primeira pessoa, que abre a carta de apresentação. Começa em minúscula e continua a frase 'Hoje eu ...'.",
+  "pitch": "[uma frase: o que você faz hoje, em primeira pessoa, começando em minúscula]",
   "followUpDias": 7
 }

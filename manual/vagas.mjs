@@ -241,7 +241,7 @@ Olá, equipe da ${empresa}!
 Me chamo ${perfil.nome.split(' ').slice(0, 2).join(' ')}, sou desenvolvedor full stack em ${perfil.localizacao} e vi a vaga de **${cargo}**.
 O que me chamou atenção foi ${vaga.meta.motivo || '[1 FRASE SUA: o que dessa empresa/produto te interessa — é o que o recrutador lê de verdade]'}.
 
-Hoje eu lidero o desenvolvimento do Zylogi, um TMS usado em produção por uma transportadora${
+Hoje eu ${perfil.pitch || '[DESCREVA EM UMA FRASE O QUE VOCÊ FAZ HOJE — veja "pitch" no perfil.json]'}${
     fortes.length ? ', com ' + fortes.slice(0, 5).join(', ') : ''
   }. Pontos que falam direto com o que vocês pedem:
 
