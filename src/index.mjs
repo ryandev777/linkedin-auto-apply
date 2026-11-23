@@ -184,6 +184,7 @@ LinkedIn auto-apply
   docker compose run --rm bot descobrir                   só varre e enfileira
   docker compose run --rm bot fila                        mostra a fila
   docker compose run --rm bot aplicar                     candidata-se a UMA vaga
+  docker compose run --rm bot teste                       roda os testes
   docker compose up                                       loop completo (descobre + candidata)
 
 Modo: MODO=dry no .env não envia nada. MODO=real envia de verdade.
@@ -194,9 +195,14 @@ Modo: MODO=dry no .env não envia nada. MODO=real envia de verdade.
 
 const comando = process.argv[2] || 'loop';
 
+// comandos que não precisam de browser
 if (comando === 'fila') {
   imprimirFila();
   process.exit(0);
+}
+if (comando === 'teste' || comando === 'test') {
+  await import('./teste.mjs');
+  process.exit(process.exitCode || 0);
 }
 if (comando === 'ajuda' || comando === '--help' || comando === '-h') {
   ajuda();

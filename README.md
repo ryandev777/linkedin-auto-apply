@@ -121,7 +121,7 @@ encerra depois da vaga atual.
 | `docker compose run --rm bot fila` | mostra a fila e o resumo por status |
 | `docker compose run --rm --service-ports bot aplicar` | candidata-se a **uma** vaga (a melhor pendente) |
 | `docker compose up` | loop completo: descobre e candidata-se até o teto |
-| `docker compose run --rm bot npm test` | roda os testes das regras de resposta e score |
+| `docker compose run --rm bot teste` | roda os testes das regras de resposta e score |
 
 ---
 
@@ -250,7 +250,7 @@ primeiro que existir na página. Quando quebrar: rode em `dry`, olhe o screensho
 elemento no VNC e adicione o seletor novo no começo da lista.
 
 ```bash
-docker compose run --rm bot npm test
+docker compose run --rm bot teste
 ```
 
 Os testes cobrem score, ordem das regras de resposta, casamento de opções e o cálculo de jitter e
