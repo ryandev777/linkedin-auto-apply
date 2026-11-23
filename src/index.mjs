@@ -185,6 +185,7 @@ LinkedIn auto-apply
   docker compose run --rm bot fila                        mostra a fila
   docker compose run --rm bot aplicar                     candidata-se a UMA vaga
   docker compose run --rm bot teste                       roda os testes
+  node src/painel.mjs  (ou: bot painel)                   gera data/painel.html pra ver no navegador
   docker compose up                                       loop completo (descobre + candidata)
 
 Modo: MODO=dry no .env não envia nada. MODO=real envia de verdade.
@@ -203,6 +204,14 @@ if (comando === 'fila') {
 if (comando === 'teste' || comando === 'test') {
   await import('./teste.mjs');
   process.exit(process.exitCode || 0);
+}
+if (comando === 'painel') {
+  const { gerarPainel } = await import('./painel.mjs');
+  const r = gerarPainel();
+  log.ok(`painel gerado: data/painel.html`);
+  log.info(`${r.enviadas} enviadas · ${r.simuladas} simuladas · ${r.fila} vagas na fila`);
+  log.info('abra o arquivo no navegador (ele não precisa de internet)');
+  process.exit(0);
 }
 if (comando === 'ajuda' || comando === '--help' || comando === '-h') {
   ajuda();

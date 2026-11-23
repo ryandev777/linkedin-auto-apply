@@ -122,6 +122,7 @@ encerra depois da vaga atual.
 | `docker compose run --rm --service-ports bot aplicar` | candidata-se a **uma** vaga (a melhor pendente) |
 | `docker compose up` | loop completo: descobre e candidata-se até o teto |
 | `docker compose run --rm bot teste` | roda os testes das regras de resposta e score |
+| `node src/painel.mjs` | gera `data/painel.html` — painel visual pra abrir no navegador |
 
 ---
 
@@ -205,6 +206,23 @@ Status da fila: `pendente`, `aplicada`, `simulada` (dry-run), `pulada` (score ba
 `revisao-manual`, `erro`, `sem-candidatura-simplificada`.
 
 ---
+
+## Painel
+
+```bash
+node src/painel.mjs
+```
+
+Gera `data/painel.html`: um arquivo único, sem internet e sem dependências, que você abre no
+navegador. Mostra o modo atual em destaque (dry ou real), quantas candidaturas saíram **de verdade**
+contra quantas foram só simuladas, a fila filtrável por status com o motivo de cada descarte, e as
+perguntas que o bot não soube responder.
+
+Ele lê os mesmos arquivos de `data/`, então basta rodar de novo depois de cada rodada para atualizar.
+
+> O painel mostra o que o **bot registrou**. A fonte da verdade sobre o que foi realmente enviado é
+> a página [Minhas vagas → Candidaturas](https://www.linkedin.com/my-items/saved-jobs/?cardType=APPLIED)
+> no LinkedIn. O painel tem um link direto para ela.
 
 ## Saída
 
