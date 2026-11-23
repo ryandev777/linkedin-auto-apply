@@ -1,4 +1,4 @@
-import { dormir } from './config.mjs';
+import { dormir, env } from './config.mjs';
 import { log } from './log.mjs';
 import { estaLogado } from './browser.mjs';
 
@@ -29,9 +29,10 @@ export async function login(page) {
   console.log('└' + '─'.repeat(68) + '┘');
   console.log('');
 
-  log.info('aguardando o login (até 15 minutos)...');
+  const minutos = env.loginTimeoutMin;
+  log.info(`aguardando o login (até ${minutos} minutos — LOGIN_TIMEOUT_MIN no .env)...`);
 
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < minutos * 6; i++) {
     await dormir(10_000);
     const url = page.url();
     if (!/\/login|\/checkpoint\/|\/uas\//.test(url)) {

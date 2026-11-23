@@ -46,6 +46,7 @@ export const env = {
   janelaHorario: process.env.JANELA_HORARIO || '',
   scoreMinimo: num(process.env.SCORE_MINIMO, 55),
   headless: bool(process.env.HEADLESS, false),
+  loginTimeoutMin: num(process.env.LOGIN_TIMEOUT_MIN, 30),
 };
 
 export const ENVIA_DE_VERDADE = env.modo === 'real';
