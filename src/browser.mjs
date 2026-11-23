@@ -1,0 +1,131 @@
+import { DIR_PERFIL_CHROME, env, pausaCurta } from './config.mjs';
+import { log, screenshot } from './log.mjs';
+
+/**
+ * Contexto persistente: os cookies ficam no volume, então o login é só uma vez.
+ * Headed sob Xvfb por padrão — headless é bem mais fácil de detectar, e você
+ * precisa poder assumir o controle pelo VNC quando o LinkedIn pedir verificação.
+ */
+export async function abrirNavegador() {
+  // import dinâmico: assim os comandos que não usam browser ("fila", "ajuda")
+  // rodam sem o Playwright instalado.
+  const { chromium } = await import('playwright');
+
+  const ctx = await chromium.launchPersistentContext(DIR_PERFIL_CHROME, {
+    headless: env.headless,
+    viewport: { width: 1440, height: 900 },
+    locale: 'pt-BR',
+    timezoneId: process.env.TZ || 'America/Fortaleza',
+    args: [
+      '--disable-blink-features=AutomationControlled',
+      '--no-sandbox',
+      '--disable-dev-shm-usage',
+      '--start-maximized',
+    ],
+    ignoreDefaultArgs: ['--enable-automation'],
+  });
+
+  // navigator.webdriver = true é o sinal mais óbvio de automação
+  await ctx.addInitScript(() => {
+    Object.defineProperty(navigator, 'webdriver', { get: () => undefined });
+  });
+
+  ctx.setDefaultTimeout(20_000);
+  const page = ctx.pages()[0] || (await ctx.newPage());
+  return { ctx, page };
+}
+
+export class PrecisaDeVoce extends Error {
+  constructor(motivo) {
+    super(motivo);
+    this.name = 'PrecisaDeVoce';
+  }
+}
+
+/**
+ * Checkpoint, CAPTCHA ou sessão expirada: o bot NÃO tenta resolver.
+ * Para, tira screenshot e te chama pelo VNC.
+ */
+export async function verificarBloqueio(page) {
+  const url = page.url();
+  if (/\/checkpoint\/|\/uas\/login|\/authwall/.test(url)) {
+    await screenshot(page, 'bloqueio');
+    throw new PrecisaDeVoce(
+      'LinkedIn pediu verificação ou a sessão caiu (' + url + ').\n' +
+        '   Abra http://localhost:' + (process.env.PORTA_VNC || 7900) + ' e resolva na mão.'
+    );
+  }
+
+  const texto = norm(await page.title()) + ' ' + norm(await textoDoCorpo(page));
+  const sinais = [
+    'atividade incomum',
+    'unusual activity',
+    'verifique que voce e humano',
+    'verify you are human',
+    'nao e um robo',
+    'not a robot',
+    'resolva o desafio',
+    'security verification',
+    'sua conta foi restringida',
+    'account has been restricted',
+    'temporariamente restrita',
+  ];
+  const achado = sinais.find((s) => texto.includes(s));
+  if (achado) {
+    await screenshot(page, 'captcha-ou-restricao');
+    throw new PrecisaDeVoce(
+      'Página de verificação/restrição detectada ("' + achado + '").\n' +
+        '   O bot não resolve CAPTCHA. Abra http://localhost:' +
+        (process.env.PORTA_VNC || 7900) +
+        ' e resolva você.\n' +
+        '   Se a conta foi restringida: pare, não reinicie o bot.'
+    );
+  }
+}
+
+const norm = (s) =>
+  String(s || '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase();
+
+async function textoDoCorpo(page) {
+  try {
+    return await page.locator('body').innerText({ timeout: 3000 });
+  } catch {
+    return '';
+  }
+}
+
+/** Está logado? */
+export async function estaLogado(page) {
+  await page.goto('https://www.linkedin.com/feed/', { waitUntil: 'domcontentloaded' });
+  await pausaCurta(1500, 2500);
+  const url = page.url();
+  return !/\/uas\/login|\/login|\/authwall|\/checkpoint\//.test(url);
+}
+
+/** Primeiro seletor da lista que existir na página. */
+export async function primeiroQueExistir(scope, seletores, timeout = 8000) {
+  const fim = Date.now() + timeout;
+  while (Date.now() < fim) {
+    for (const sel of seletores) {
+      const loc = scope.locator(sel).first();
+      try {
+        if ((await loc.count()) > 0 && (await loc.isVisible())) return loc;
+      } catch {}
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return null;
+}
+
+/** Scroll gradual — carrega lazy-load e parece menos robótico que um jump. */
+export async function rolarDevagar(page, passos = 6) {
+  for (let i = 0; i < passos; i++) {
+    await page.mouse.wheel(0, 300 + Math.random() * 400);
+    await pausaCurta(250, 700);
+  }
+}
+
+export { log };

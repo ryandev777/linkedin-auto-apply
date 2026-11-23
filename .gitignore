@@ -1,0 +1,26 @@
+# ─────────────────────────────────────────────────────────────────
+# DADOS PESSOAIS — nunca versionar. O repo é público; isso não é.
+# ─────────────────────────────────────────────────────────────────
+config/perfil.json
+config/respostas.json
+config/busca.json
+.env
+
+# histórico de candidaturas, fila, logs, screenshots, sessão do browser
+data/
+.chrome-profile/
+*.log
+
+# CV e documentos gerados
+*.pdf
+*.docx
+saida/
+manual/vagas/*.md
+!manual/vagas/exemplo-*.md
+
+node_modules/
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

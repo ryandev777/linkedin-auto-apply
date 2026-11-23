@@ -1,0 +1,22 @@
+{
+  "name": "linkedin-auto-apply",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Fila de vagas do LinkedIn com score por fit, CV adaptado e candidatura automatizada em container.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node src/teste.mjs",
+    "login": "node src/index.mjs login",
+    "descobrir": "node src/index.mjs descobrir",
+    "aplicar": "node src/index.mjs aplicar",
+    "loop": "node src/index.mjs loop",
+    "fila": "node src/index.mjs fila",
+    "manual": "node manual/vagas.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.49.1"
+  }
+}

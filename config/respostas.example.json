@@ -1,0 +1,166 @@
+{
+  "_LEIA_ISTO": "Tudo aqui vai ser enviado a empregadores reais, no seu nome, sem você ver antes. Se um valor estiver errado, você mentiu numa candidatura sem querer. Revise linha por linha antes de ligar o MODO=real.",
+  "_como_funciona": "Para cada campo do formulário, o bot lê o rótulo (label) e procura a PRIMEIRA regra cujo 'quando' casa. Se nenhuma casar e o campo for obrigatório, ele ABORTA a vaga e manda pra revisão manual — nunca adivinha.",
+  "_A_ORDEM_IMPORTA": "A primeira regra que casar é a que vale. Por isso as tecnologias específicas vêm ANTES da pergunta genérica de 'anos de experiência' — senão 'quantos anos com Kubernetes?' seria respondido com o seu tempo total de carreira.",
+  "_valorSimNao": "Quando a mesma pergunta pode vir como número ('quantos anos?') ou como Sim/Não ('tem experiência com?'), 'valor' atende o número e 'valorSimNao' atende o Sim/Não.",
+  "regras": [
+    {
+      "_": "— Tecnologias que você NÃO usou profissionalmente. Zero é a resposta honesta. \\b evita que 'java' case dentro de 'javascript'.",
+      "quando": "\\b(java|python|php|angular|vue|svelte|kubernetes|k8s|kafka|aws|azure|gcp|golang|go|ruby|rails|flutter|dart|swift|kotlin|spring|laravel|django|terraform|elixir|scala|sap|salesforce|cobol|delphi)\\b",
+      "valor": "0",
+      "valorSimNao": "Não"
+    },
+    {
+      "_": "— Mesma ideia, para as que têm pontuação e não funcionam com \\b.",
+      "quando": "c#|\\.net|dotnet|asp\\.net|c\\+\\+",
+      "valor": "0",
+      "valorSimNao": "Não"
+    },
+    {
+      "_": "— Suas stacks reais. Você trabalha profissionalmente desde abr/2025: CONFIRA este número.",
+      "quando": "\\b(typescript|javascript|node|nodejs|node\\.js|nestjs|nest|react|reactjs|next\\.?js|postgres|postgresql|docker|git|rabbitmq|typeorm|prisma|express|tailwind|html|css|rest|api)\\b",
+      "valor": "1",
+      "valorSimNao": "Sim"
+    },
+    {
+      "_": "— Anos de experiência (genérico). Fica DEPOIS das específicas, de propósito.",
+      "quando": "anos de experi|years of experience|experience do you have|tempo de experi|anos atuando",
+      "valor": "1"
+    },
+    {
+      "_": "— Pretensão salarial. DEFINA ANTES. Enquanto estiver null, toda vaga que perguntar vai pra revisão manual.",
+      "quando": "pretens|salarial|salary|remunera|expectativa de sal|compensation",
+      "valor": null
+    },
+    {
+      "_": "— Localização e autorização de trabalho",
+      "quando": "cidade|city|onde voc[eê] mora|localiza|where are you located",
+      "valor": "Sua Cidade, UF"
+    },
+    {
+      "quando": "\\bestado\\b|\\bstate\\b|\\buf\\b",
+      "valor": "Ceará"
+    },
+    {
+      "quando": "pa[ií]s|country",
+      "valor": "Brasil"
+    },
+    {
+      "quando": "\\bcep\\b|postal code|zip",
+      "valor": null
+    },
+    {
+      "quando": "autoriza(do|ção) (para|a) trabalhar|authorized to work|work authorization|elegib|legally",
+      "valor": "Sim"
+    },
+    {
+      "quando": "precisa de (visto|patroc)|require sponsorship|visa sponsorship",
+      "valor": "Não"
+    },
+    {
+      "_": "— Contato",
+      "quando": "telefone|celular|phone|mobile number",
+      "valor": "00000000000"
+    },
+    {
+      "quando": "c[oó]digo do pa[ií]s|country code",
+      "valor": "Brasil (+55)"
+    },
+    {
+      "quando": "e-?mail",
+      "valor": "seu.email@exemplo.com"
+    },
+    {
+      "quando": "linkedin|perfil do linkedin",
+      "valor": ""
+    },
+    {
+      "quando": "github|portf[oó]lio|site pessoal|website",
+      "valor": ""
+    },
+    {
+      "_": "— Idiomas. SEJA EXATO: isso é testado em entrevista.",
+      "quando": "ingl[eê]s|english",
+      "valor": null
+    },
+    {
+      "quando": "espanhol|spanish",
+      "valor": "Básico"
+    },
+    {
+      "quando": "portugu[eê]s|portuguese",
+      "valor": "Nativo"
+    },
+    {
+      "_": "— Modelo de trabalho",
+      "quando": "remoto|remote|home office|trabalho h[ií]brido|hybrid|presencial|on-?site",
+      "valor": "Sim"
+    },
+    {
+      "quando": "disponibilidade para mudan|relocat|mudar de cidade",
+      "valor": "Sua Cidade, UF"
+    },
+    {
+      "quando": "disponibilidade para viag|travel",
+      "valor": "Sim"
+    },
+    {
+      "quando": "in[ií]cio|start date|disponibilidade de in[ií]cio|quando pode come",
+      "valor": "Imediata"
+    },
+    {
+      "_": "— Vínculo",
+      "quando": "clt|pj\\b|cnpj|modelo de contrata|regime de contrata",
+      "valor": null
+    },
+    {
+      "_": "— Formação",
+      "quando": "escolaridade|forma[çc][aã]o|degree|education level|gradua",
+      "valor": "Ensino Superior Incompleto (cursando)"
+    },
+    {
+      "quando": "institui[çc][aã]o|universidade|faculdade|school|college",
+      "valor": "Sua Faculdade"
+    },
+    {
+      "quando": "curso|major|field of study",
+      "valor": "Engenharia de Software"
+    },
+    {
+      "quando": "conclus[aã]o|graduation (year|date)|ano de forma",
+      "valor": "2028"
+    },
+    {
+      "_": "— Declarações padrão de formulário",
+      "quando": "li e (aceito|concordo)|concordo com|aceito os termos|agree to|consent|lgpd|privacidade",
+      "valor": "Sua Cidade, UF"
+    },
+    {
+      "quando": "pessoa com defici[eê]ncia|\\bpcd\\b|disability",
+      "valor": "Prefiro não informar"
+    },
+    {
+      "quando": "ra[çc]a|cor|etnia|g[eê]nero|gender|orienta[çc][aã]o sexual|veteran",
+      "valor": "Prefiro não informar"
+    },
+    {
+      "_": "— Perguntas abertas: texto curto, verdadeiro e reutilizável.",
+      "quando": "por que (voc[eê] )?(quer|gostaria|se candidat)|why do you want|motiva",
+      "valor": "[ESCREVA A SUA RESPOSTA — 2 a 4 frases, verdadeiras]"
+    },
+    {
+      "quando": "fale sobre voc|conte sobre|about yourself|resumo|apresenta",
+      "valor": "[ESCREVA A SUA RESPOSTA — 2 a 4 frases, verdadeiras]"
+    },
+    {
+      "quando": "principal (desafio|projeto)|desafio t[eé]cnico|biggest challenge|projeto mais",
+      "valor": "[ESCREVA A SUA RESPOSTA — 2 a 4 frases, verdadeiras]"
+    }
+  ],
+  "_comentario_fallback": "Campos obrigatórios sem regra: 'abortar' manda a vaga pra revisão manual (recomendado). 'vazio' tenta enviar em branco — quase sempre o LinkedIn barra, e você gasta a vaga.",
+  "campoObrigatorioSemResposta": "abortar",
+  "_comentario_cv": "Nome do arquivo em config/ pra anexar quando o LinkedIn pedir upload. Se vazio, o bot usa o CV que já está salvo na sua conta do LinkedIn (preferível).",
+  "arquivoCV": "",
+  "_comentario_seguir": "O LinkedIn marca 'seguir a empresa' por padrão em toda candidatura. false desmarca.",
+  "seguirEmpresa": false
+}

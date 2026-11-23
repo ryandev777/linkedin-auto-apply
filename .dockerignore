@@ -1,0 +1,10 @@
+node_modules
+data
+config
+.chrome-profile
+.env
+.git
+.gitignore
+*.pdf
+*.log
+README.md

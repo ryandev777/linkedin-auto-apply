@@ -1,0 +1,25 @@
+services:
+  bot:
+    build: .
+    image: linkedin-auto-apply
+    container_name: linkedin-auto-apply
+    env_file:
+      - .env
+    ports:
+      # noVNC: abra http://localhost:7900 pra ver o browser e assumir o controle
+      - "7900:7900"
+    volumes:
+      # seus dados: editáveis no host, o container só lê
+      - ./config:/app/config:ro
+      # fila, logs, CSV do funil, screenshots de erro
+      - ./data:/app/data
+      # sessão do LinkedIn (cookies). Persiste entre execuções: login só uma vez.
+      - chrome-profile:/app/.chrome-profile
+    # Chromium quebra com /dev/shm pequeno
+    shm_size: "1gb"
+    # o bot tem seu próprio controle de ritmo; se morrer, não fica reiniciando em loop
+    restart: "no"
+    stop_grace_period: 30s
+
+volumes:
+  chrome-profile:

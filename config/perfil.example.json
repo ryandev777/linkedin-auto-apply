@@ -1,0 +1,165 @@
+{
+  "nome": "Seu Nome Completo",
+  "titulo": "Desenvolvedor Full Stack (Node.js | TypeScript)",
+  "localizacao": "Sua Cidade, UF",
+  "contato": {
+    "email": "seu.email@exemplo.com",
+    "telefone": "(00) 00000-0000",
+    "linkedin": "linkedin.com/in/seu-perfil",
+    "github": "github.com/seu-usuario"
+  },
+  "_comentario_cargos": "Títulos de vaga que você quer. Se o título da vaga bate com algum, ganha pontos.",
+  "cargosAlvo": [
+    "desenvolvedor full stack",
+    "desenvolvedor backend",
+    "desenvolvedor node",
+    "desenvolvedor frontend",
+    "desenvolvedor react",
+    "engenheiro de software",
+    "software engineer",
+    "full stack developer",
+    "backend developer",
+    "frontend developer"
+  ],
+  "_comentario_senioridade": "junior | pleno | senior — usado pra penalizar vagas fora da sua faixa.",
+  "senioridade": "junior",
+  "aceitaEstagio": false,
+  "localidade": {
+    "remoto": true,
+    "hibrido": [
+      "fortaleza",
+      "ceará"
+    ],
+    "presencial": [
+      "fortaleza"
+    ],
+    "aceitaMudanca": false
+  },
+  "_comentario_skills": "core = seu diferencial real; fortes = usa bem; familiar = já encostou. Os pesos ficam em 'pesos'.",
+  "skills": {
+    "core": [
+      "typescript",
+      "javascript",
+      "nodejs",
+      "nestjs",
+      "react",
+      "nextjs",
+      "postgresql"
+    ],
+    "fortes": [
+      "docker",
+      "git",
+      "typeorm",
+      "rabbitmq",
+      "mensageria",
+      "ddd",
+      "rest",
+      "pwa",
+      "microsservicos",
+      "prisma",
+      "tailwind",
+      "express",
+      "html",
+      "css"
+    ],
+    "familiar": [
+      "keycloak",
+      "nginx",
+      "supabase",
+      "linux",
+      "styled-components",
+      "tanstack",
+      "axios",
+      "api-gateway",
+      "indexeddb",
+      "latex",
+      "oauth"
+    ]
+  },
+  "pesos": {
+    "core": 4,
+    "fortes": 2,
+    "familiar": 1
+  },
+  "_comentario_excluir": "Se qualquer um desses aparecer, a vaga é rebaixada forte (ou descartada se 'descartar' for true).",
+  "excluir": [
+    {
+      "termo": "pleno/sênior 5 anos",
+      "regex": "(5|6|7|8|10)\\+?\\s*anos",
+      "descartar": false
+    },
+    {
+      "termo": "vaga sênior",
+      "regex": "\\b(s[êe]nior|sr\\.|especialista|staff|principal|tech lead)\\b",
+      "descartar": false
+    },
+    {
+      "termo": "stack distante",
+      "regex": "\\b(cobol|delphi|abap|vb6|sharepoint)\\b",
+      "descartar": true
+    },
+    {
+      "termo": "pj sem registro",
+      "regex": "\\bsem registro\\b",
+      "descartar": false
+    },
+    {
+      "termo": "banco de talentos",
+      "regex": "banco de talentos|cadastro reserva",
+      "descartar": true
+    }
+  ],
+  "_comentario_experiencias": "As tags são o que liga cada bullet à vaga. O gerador escolhe os bullets com mais tags em comum com a descrição.",
+  "experiencias": [
+    {
+      "empresa": "Nome da Empresa",
+      "cargo": "Desenvolvedor Júnior",
+      "periodo": "2025 – Atual",
+      "local": "Sua Cidade, UF",
+      "bullets": [
+        {
+          "texto": "Descreva uma entrega sua com stack e resultado. As TAGS abaixo são o que faz o CV se adaptar à vaga.",
+          "tags": [
+            "nestjs",
+            "react",
+            "postgresql",
+            "typescript"
+          ]
+        },
+        {
+          "texto": "Outra entrega — um bug difícil, uma integração, um módulo que você construiu.",
+          "tags": [
+            "rabbitmq",
+            "microsservicos",
+            "backend"
+          ]
+        }
+      ]
+    }
+  ],
+  "projetos": [
+    {
+      "nome": "Nome do Projeto",
+      "descricao": "O que ele faz e por que você fez.",
+      "stack": [
+        "Next.js",
+        "TypeScript",
+        "PostgreSQL"
+      ],
+      "tags": [
+        "nextjs",
+        "typescript",
+        "postgresql"
+      ]
+    }
+  ],
+  "educacao": [
+    {
+      "instituicao": "Sua Faculdade",
+      "curso": "Bacharelado em Engenharia de Software",
+      "periodo": "2025 – 2028"
+    }
+  ],
+  "resumo": "Dois ou três períodos: o que você faz, com que stack, e o sistema mais relevante que você construiu.",
+  "followUpDias": 7
+}

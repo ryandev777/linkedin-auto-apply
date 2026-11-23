@@ -1,0 +1,102 @@
+{
+  "_comentario": "Cada item de 'buscas' gera uma busca no LinkedIn. O bot junta tudo numa fila só, remove duplicadas e ordena por score.",
+  "buscas": [
+    {
+      "nome": "full stack junior remoto",
+      "palavras": "desenvolvedor full stack junior",
+      "local": "Brasil",
+      "remoto": [
+        "remoto"
+      ],
+      "nivel": [
+        "estagio_entrada",
+        "junior_associado"
+      ],
+      "publicadaNasUltimas": "24h",
+      "apenasCandidaturaSimplificada": true
+    },
+    {
+      "nome": "backend node junior remoto",
+      "palavras": "desenvolvedor backend node typescript junior",
+      "local": "Brasil",
+      "remoto": [
+        "remoto"
+      ],
+      "nivel": [
+        "estagio_entrada",
+        "junior_associado"
+      ],
+      "publicadaNasUltimas": "24h",
+      "apenasCandidaturaSimplificada": true
+    },
+    {
+      "nome": "frontend react junior remoto",
+      "palavras": "desenvolvedor frontend react junior",
+      "local": "Brasil",
+      "remoto": [
+        "remoto"
+      ],
+      "nivel": [
+        "estagio_entrada",
+        "junior_associado"
+      ],
+      "publicadaNasUltimas": "24h",
+      "apenasCandidaturaSimplificada": true
+    },
+    {
+      "nome": "full stack fortaleza (presencial/hibrido ok)",
+      "palavras": "desenvolvedor full stack",
+      "local": "Fortaleza, Ceará, Brasil",
+      "remoto": [
+        "remoto",
+        "hibrido",
+        "presencial"
+      ],
+      "nivel": [
+        "estagio_entrada",
+        "junior_associado"
+      ],
+      "publicadaNasUltimas": "7d",
+      "apenasCandidaturaSimplificada": true
+    }
+  ],
+  "_comentario_paginas": "Cada página do LinkedIn tem 25 vagas. 2 páginas por busca x 4 buscas = até 200 vagas varridas por rodada.",
+  "paginasPorBusca": 2,
+  "_comentario_titulo": "Se o título da vaga casar com 'bloquearTitulo', ela é descartada antes mesmo do score. Mais rápido e evita ruído.",
+  "bloquearTitulo": [
+    "senior",
+    "sênior",
+    "sr\\.",
+    "especialista",
+    "tech lead",
+    "arquiteto",
+    "staff",
+    "principal",
+    "gerente",
+    "coordenador",
+    "estágio",
+    "estagio",
+    "estagiário",
+    "trainee",
+    "\\.net",
+    "java ",
+    "php",
+    "python",
+    "salesforce",
+    "sap",
+    "abap",
+    "delphi",
+    "cobol",
+    "dados",
+    "data engineer",
+    "qa ",
+    "tester",
+    "devops",
+    "mobile",
+    "android",
+    "ios ",
+    "flutter"
+  ],
+  "_comentario_empresas": "Empresas que você não quer, por qualquer motivo. Case-insensitive, match parcial.",
+  "bloquearEmpresa": []
+}
