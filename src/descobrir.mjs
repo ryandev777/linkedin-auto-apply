@@ -172,10 +172,11 @@ async function marcarCards(page) {
 /** Clica no card e lê o id (pela URL) e a descrição (pelo painel de detalhe). */
 async function abrirCard(page, idx) {
   const alvo = page.locator(`[data-bot-card="${idx}"]`).first();
-  // a lista re-renderiza sozinha: se o nó saiu de vista, não é motivo pra
-  // abortar — tenta clicar mesmo assim
-  await alvo.scrollIntoViewIfNeeded({ timeout: 6000 }).catch(() => {});
-  await pausaCurta(300, 900);
+  // Centralizar via JS em vez de scrollIntoViewIfNeeded: a lista é
+  // virtualizada e re-renderiza sozinha, e o helper do Playwright desiste
+  // justamente aí, deixando o clique cair num elemento fora da viewport.
+  await alvo.evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {});
+  await pausaCurta(400, 1000);
 
   const antes = (page.url().match(/currentJobId=(\d+)/) || [])[1];
   const tituloAntes = await page.title().catch(() => '');
@@ -185,7 +186,13 @@ async function abrirCard(page, idx) {
   try {
     await alvo.click({ timeout: 8000 });
   } catch {
-    await alvo.click({ timeout: 5000, force: true });
+    try {
+      await alvo.click({ timeout: 5000, force: true });
+    } catch {
+      // último recurso: clique via JS, que não depende de viewport nem de
+      // o elemento estar livre de sobreposição
+      await alvo.evaluate((el) => el.click());
+    }
   }
 
   // espera a URL E o <title> trocarem — é de lá que saem cargo e empresa
@@ -297,6 +304,11 @@ export async function descobrir(page) {
 
         try {
           const d = await abrirCard(page, c.idx);
+          // Pausa aqui, e não no fim do laço: os caminhos que descartam a vaga
+          // usam `continue` e pulavam a pausa, o que acelerava a varredura a
+          // ponto da lista virtualizada não acompanhar os cliques seguintes.
+          await dormir(1200 + Math.random() * 2000);
+
           const { jobId, texto, temEasyApply } = d;
           if (!jobId || idsVistos.has(jobId)) continue;
           idsVistos.add(jobId);
@@ -351,8 +363,6 @@ export async function descobrir(page) {
             log.ok(`   ✓ ${titulo} @ ${empresa} — score ${r.score}`);
             paraFila.push({ ...completo, status: STATUS.PENDENTE });
           }
-
-          await dormir(1500 + Math.random() * 2500);
         } catch (e) {
           if (e.name === 'PrecisaDeVoce') throw e;
           log.aviso(`   ! erro em "${c.titulo}": ${e.message.split('\n')[0]}`);
