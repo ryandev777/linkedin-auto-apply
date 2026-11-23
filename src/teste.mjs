@@ -113,17 +113,22 @@ teste('pipeline de dados responde Não — ele não fez engenharia de dados', ()
   igual(buscarResposta('Já usou Airflow?').valor, '0');
 });
 
-teste('"pipelines de dados E assíncrono" junto responde Não', () => {
+teste('perguntas combinadas respondem Sim (decisão dele, 23/11/2026)', () => {
+  igual(buscarResposta('Possui experiência com bancos de dados SQL e NoSQL?').valorSimNao, 'Sim');
   igual(
     buscarResposta('Possui experiência com pipelines de dados e processamento assíncrono?').valorSimNao,
-    'Não'
+    'Sim'
   );
 });
 
-teste('"SQL e NoSQL" na mesma pergunta responde Não, não Sim', () => {
-  // a regra de NoSQL vem antes de propósito: responder "Sim" aqui seria
-  // afirmar experiência em NoSQL que ele não tem
-  igual(buscarResposta('Possui experiência com bancos de dados SQL e NoSQL?').valorSimNao, 'Não');
+teste('stack principal responde 2 anos', () => {
+  igual(buscarResposta('Quantos anos de experiência com JavaScript/TypeScript e Node.js?').valor, '2');
+  igual(buscarResposta('Quanto tempo com React.js e Next.js?').valor, '2');
+});
+
+teste('resto da stack continua em 1 ano', () => {
+  igual(buscarResposta('Quantos anos com Docker?').valor, '1');
+  igual(buscarResposta('Experiência com PostgreSQL?').valor, '1');
 });
 
 teste('tecnologia que ele não usou responde 0, não o tempo de carreira', () => {
@@ -133,12 +138,13 @@ teste('tecnologia que ele não usou responde 0, não o tempo de carreira', () =>
 });
 
 teste('"java" não casa dentro de "javascript"', () => {
-  igual(buscarResposta('Quantos anos de experiência com JavaScript?').valor, '1');
+  // o importante aqui é NÃO cair na regra de "tecnologias que ele não usou"
+  igual(buscarResposta('Quantos anos de experiência com JavaScript?').valor, '2');
 });
 
-teste('stack real responde o tempo de carreira', () => {
-  igual(buscarResposta('Quantos anos de experiência com TypeScript?').valor, '1');
-  igual(buscarResposta('Quantos anos de experiência com NestJS?').valor, '1');
+teste('stack principal responde 2 anos também nas perguntas isoladas', () => {
+  igual(buscarResposta('Quantos anos de experiência com TypeScript?').valor, '2');
+  igual(buscarResposta('Quantos anos de experiência com NestJS?').valor, '2');
 });
 
 teste('pergunta genérica de experiência ainda funciona', () => {
