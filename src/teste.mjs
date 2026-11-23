@@ -149,9 +149,15 @@ teste('pergunta de anos de experiência tem resposta', () => {
   verdade(r.valor !== null && r.valor !== undefined);
 });
 
-teste('pretensão salarial responde 2500', () => {
+teste('pretensão salarial CLT responde 2500', () => {
   igual(buscarResposta('Qual sua pretensão salarial?').valor, '2500');
   igual(buscarResposta('Expectativa de remuneração').valor, '2500');
+});
+
+teste('pretensão como PJ NÃO repete o número CLT', () => {
+  // PJ tira do valor INSS, imposto e contador, e não tem 13º/férias/FGTS
+  igual(buscarResposta('Qual sua pretensão de valor mensal como PJ? (mensal)').valor, null);
+  igual(buscarResposta('Valor hora como pessoa jurídica').valor, null);
 });
 
 teste('pergunta de inglês NÃO tem resposta (vagas assim são descartadas antes)', () => {
